@@ -63,7 +63,7 @@ apptainer exec \
   bff-tools install-resources --data-dir /bundle
 ```
 
-Use `install-resources --print-links` when automated Google Drive access is unavailable. Full storage and recovery guidance is in [Annotation Data](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/getting-started/annotation-data/). The commands below bind the extracted host directory to the portable in-container default.
+Use `install-resources --print-links` when automated Google Drive access is unavailable. Full storage and recovery guidance is in [Annotation Data](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/). The commands below bind the extracted host directory to the portable in-container default.
 
 ## 5. Annotate and Convert a Raw VCF
 
@@ -146,7 +146,7 @@ apptainer exec beacon2-cbi-tools.sif bff-tools validate --help
 apptainer exec beacon2-cbi-tools.sif bff-tools vcf --help
 ```
 
-After binding the complete annotation bundle, process a small representative VCF with the production configuration before starting a cohort-scale run. Image and bundle maintainers can additionally run the [packaged compact integration test](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/getting-started/annotation-data/#packaged-integration-test).
+After binding the complete annotation bundle, process a small representative VCF with the production configuration before starting a cohort-scale run. Image and bundle maintainers can additionally run the [packaged compact integration test](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/#packaged-integration-test).
 
 ## Common HPC Problems
 
@@ -161,4 +161,4 @@ Keep the image tag or checksum, annotation-bundle version, configuration, and sc
 
 ## MongoDB
 
-Apptainer provides no database service. Install MongoDB clients separately when needed and follow the [MongoDB import guide](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/reference/mongodb/).
+Apptainer provides no database service. Install MongoDB clients separately when needed and follow the [MongoDB import guide](https://cnag-biomedical-informatics.github.io/bfftools/docs/reference/mongodb/).

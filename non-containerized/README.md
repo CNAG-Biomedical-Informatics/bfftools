@@ -75,7 +75,7 @@ sudo apt-get install --no-install-recommends \
   bcftools default-jre-headless libsnpsift-java snpeff
 ```
 
-HPC users should prefer site modules when available. Prepare the shared bundle using the [annotation-data guide](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/getting-started/annotation-data/), then select its extracted root once:
+HPC users should prefer site modules when available. Prepare the shared bundle using the [annotation-data guide](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/), then select its extracted root once:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data

@@ -4,7 +4,7 @@ Beacon v2 CBI Tools welcomes focused bug reports, documentation corrections, int
 
 ## Before Opening an Issue
 
-Search the existing issues and check the [documentation](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/), especially the FAQ. Include the installed version, command, operating environment, relevant configuration with secrets removed, and the smallest input that reproduces the problem. Do not attach identifiable clinical or genomic data.
+Search the existing issues and check the [documentation](https://cnag-biomedical-informatics.github.io/bfftools/), especially the FAQ. Include the installed version, command, operating environment, relevant configuration with secrets removed, and the smallest input that reproduces the problem. Do not attach identifiable clinical or genomic data.
 
 ## Development
 

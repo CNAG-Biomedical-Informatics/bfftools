@@ -22,7 +22,7 @@
 
 The two historical image badges preserve the download record of earlier distributions; those images are deprecated for new installations.
 
-**[Read the documentation](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/)** for installation options, the quick start, the end-to-end tutorial, CLI reference, annotation resources, and troubleshooting.
+**[Read the documentation](https://cnag-biomedical-informatics.github.io/bfftools/)** for installation options, the quick start, the end-to-end tutorial, CLI reference, annotation resources, and troubleshooting.
 
 ## Install
 
@@ -30,7 +30,7 @@ The two historical image badges preserve the download record of earlier distribu
 python3 -m pip install beacon2-cbi-tools
 ```
 
-Python 3.10 through 3.14 is supported. Docker, Apptainer, and source/HPC instructions are available in the [installation guide](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/getting-started/installation/).
+Python 3.10 through 3.14 is supported. Docker, Apptainer, and source/HPC instructions are available in the [installation guide](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/installation/).
 
 Check the installation and run the packaged example without downloading annotation databases:
 

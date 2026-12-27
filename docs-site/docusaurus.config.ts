@@ -7,9 +7,9 @@ const config: Config = {
   tagline: 'Validate and convert data to Beacon v2 Beacon Friendly Format',
   favicon: 'img/logo.png',
   url: 'https://cnag-biomedical-informatics.github.io',
-  baseUrl: '/beacon2-cbi-tools/',
+  baseUrl: '/bfftools/',
   organizationName: 'CNAG-Biomedical-Informatics',
-  projectName: 'beacon2-cbi-tools',
+  projectName: 'bfftools',
   onBrokenLinks: 'throw',
   i18n: {
     defaultLocale: 'en',
@@ -70,7 +70,7 @@ const config: Config = {
           position: 'left',
         },
         {
-          href: 'https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools',
+          href: 'https://github.com/CNAG-Biomedical-Informatics/bfftools',
           label: 'GitHub',
           position: 'right',
         },
@@ -101,7 +101,7 @@ const config: Config = {
           items: [
             {
               label: 'Repository',
-              href: 'https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools',
+              href: 'https://github.com/CNAG-Biomedical-Informatics/bfftools',
             },
             {
               label: 'CNAG',

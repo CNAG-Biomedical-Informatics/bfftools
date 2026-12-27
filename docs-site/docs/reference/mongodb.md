@@ -3,7 +3,7 @@ title: MongoDB Import
 description: Import generated BFF collections into MongoDB with repeatable upserts and the legacy Beacon indexes.
 ---
 
-`bff-tools` produces portable BFF files and does not install, configure, or run MongoDB. Sites that want a complete Beacon service can use a downstream implementation such as the [Beacon v2 Production Implementation](https://github.com/EGA-archive/beacon2-pi-api) or [bycon](https://codeberg.org/Progenetix/bycon/). Follow that project's data-loading guidance when it differs from the generic recipe below.
+`bfftools` produces portable BFF files and does not install, configure, or run MongoDB. Sites that want a complete Beacon service can use a downstream implementation such as the [Beacon v2 Production Implementation](https://github.com/EGA-archive/beacon2-pi-api) or [bycon](https://codeberg.org/Progenetix/bycon/). Follow that project's data-loading guidance when it differs from the generic recipe below.
 
 The examples require the [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/) and `mongosh`. They target the database named in the connection URI:
 
@@ -56,7 +56,7 @@ variants.createIndex(
 );
 ```
 
-The two wildcard indexes reproduce the indexes created by the former `bff-tools` MongoDB loader. They support queries over arbitrary BFF fields and full-text search, but can take substantial time and storage for large variant collections. Prefer narrower workload-specific indexes when the Beacon query patterns are known.
+The two wildcard indexes reproduce the indexes created by the former `bfftools` MongoDB loader. They support queries over arbitrary BFF fields and full-text search, but can take substantial time and storage for large variant collections. Prefer narrower workload-specific indexes when the Beacon query patterns are known.
 
 Calling [`createIndex()`](https://www.mongodb.com/docs/manual/reference/method/db.collection.createindex/) again with the same keys and options is idempotent: MongoDB returns the existing index instead of rebuilding it. Creating a same-named index with different keys or options is an error.
 
@@ -82,7 +82,7 @@ done
 For new runs, `--jsonl` produces a directly streamable `genomicVariationsVcf.jsonl.gz`:
 
 ```bash
-bff-tools vcf -i cohort.vcf.gz --genome hg38 --dataset-id cohort-1 \
+bfftools vcf -i cohort.vcf.gz --genome hg38 --dataset-id cohort-1 \
   --jsonl
 
 gzip -dc cohort-bff/vcf/genomicVariationsVcf.jsonl.gz \

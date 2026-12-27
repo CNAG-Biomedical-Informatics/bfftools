@@ -117,6 +117,7 @@ class VcfConversionTests(unittest.TestCase):
                 genome="hg19",
                 dataset_id="default_beacon_1",
                 project_dir="beacon_166403275914916",
+                variation_format="legacy",
                 threads=1,
             )
             result = compare_bff_files(EXPECTED_BFF, actual)
@@ -135,6 +136,7 @@ class VcfConversionTests(unittest.TestCase):
                 genome="hg19",
                 dataset_id="foo",
                 project_dir="123456789",
+                variation_format="legacy",
                 threads=1,
             )
             result = compare_bff_files(
@@ -154,6 +156,20 @@ class VcfConversionTests(unittest.TestCase):
             [("genomicVariations", 15)],
         )
 
+    def test_pathogenic_fixture_vrs_passes_streaming_validation(self) -> None:
+        fixture = ROOT / "testdata" / "vcf" / "legacy_pathogenic" / "test_pathogenic.vcf.gz"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path, count = convert_vcf(
+                fixture, Path(tmpdir), genome="hg19", dataset_id="foo",
+                project_dir="vrs-test", threads=1,
+            )
+            result = validate_inputs([path], streamed_genomic=True)
+            self.assertTrue(result.ok, result.issues)
+            self.assertEqual(count, 15)
+            self.assertEqual(result.checked, count)
+            with gzip.open(path, "rt") as handle:
+                self.assertTrue(all(row["variation"]["type"] == "Allele" for row in json.load(handle)))
+
     def test_cineca_annotated_converter_matches_perl_generated_bff(self) -> None:
         fixture_dir = ROOT / "testdata" / "vcf" / "cineca_annotated"
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -163,6 +179,7 @@ class VcfConversionTests(unittest.TestCase):
                 genome="hg19",
                 dataset_id="CINECA_synthetic_cohort_EUROPE_UK1",
                 project_dir="cineca_annotated_fixture",
+                variation_format="legacy",
                 threads=1,
             )
             result = compare_bff_files(
@@ -187,6 +204,7 @@ class VcfConversionTests(unittest.TestCase):
                     genome="hg19",
                     dataset_id="default_beacon_1",
                     project_dir="beacon_166403275914916",
+                    variation_format="legacy",
                     threads=1,
                 )
             result = compare_bff_files(EXPECTED_BFF, actual)
@@ -201,6 +219,7 @@ class VcfConversionTests(unittest.TestCase):
                 genome="hg19",
                 dataset_id="default_beacon_1",
                 project_dir="jsonl-test",
+                variation_format="legacy",
                 threads=1,
                 jsonl=True,
             )

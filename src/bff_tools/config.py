@@ -201,6 +201,8 @@ def read_param_file(arg: dict[str, Any]) -> dict[str, Any]:
         "datasetid": "default_beacon_1",
         "genome": "hg19",
         "jsonl": False,
+        "variation_format": "vrs",
+        "reference": None,
         "organism": "Homo sapiens",
         "projectdir": "beacon",
         "progress_every": 10_000,
@@ -226,6 +228,8 @@ def read_param_file(arg: dict[str, Any]) -> dict[str, Any]:
         "sampleid": arg.get("sampleid"),
         "progress_every": arg.get("progress_every"),
         "jsonl": arg.get("jsonl"),
+        "variation_format": arg.get("variation_format"),
+        "reference": arg.get("reference"),
     }
     for key, value in cli_overrides.items():
         if value is not None:
@@ -233,6 +237,17 @@ def read_param_file(arg: dict[str, Any]) -> dict[str, Any]:
 
     if arg["mode"] == "tsv" and not bool(param["annotate"]):
         raise ConfigError("'annotate' must be enabled when using tsv mode")
+    if param["variation_format"] not in ("vrs", "legacy"):
+        raise ConfigError("'variation_format' must be 'vrs' or 'legacy'")
+    if param["reference"] is not None:
+        if param["annotate"] or param["variation_format"] != "vrs":
+            raise ConfigError("--reference requires --no-annotate and VRS output")
+        if not isinstance(param["reference"], str):
+            raise ConfigError("'reference' must be a FASTA path")
+        path = Path(param["reference"]).expanduser().resolve()
+        if not path.is_file() or not Path(str(path) + ".fai").is_file():
+            raise ConfigError(f"Expected a FASTA and its .fai index at {path}")
+        param["reference"] = str(path)
 
     threads_host = os.cpu_count() or 1
     requested_threads = int(arg.get("threads") or max(1, threads_host - 1))

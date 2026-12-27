@@ -2,14 +2,17 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
+// GitHub Pages serves project sites under the repository name.
+const projectName = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'bfftools';
+
 const config: Config = {
-  title: 'Beacon v2 CBI Tools Documentation',
-  tagline: 'Validate and convert data to Beacon v2 Beacon Friendly Format',
+  title: 'BFFtools Documentation',
+  tagline: 'Convert and validate Beacon Friendly Format (BFF) data for Beacon v2',
   favicon: 'img/logo.png',
   url: 'https://cnag-biomedical-informatics.github.io',
-  baseUrl: '/beacon2-cbi-tools/',
+  baseUrl: `/${projectName}/`,
   organizationName: 'CNAG-Biomedical-Informatics',
-  projectName: 'beacon2-cbi-tools',
+  projectName,
   onBrokenLinks: 'throw',
   i18n: {
     defaultLocale: 'en',
@@ -47,9 +50,9 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: 'Beacon v2 CBI Tools',
+      title: 'BFFtools',
       logo: {
-        alt: 'Beacon v2 CBI Tools',
+        alt: 'BFFtools',
         src: 'img/logo.png',
       },
       items: [

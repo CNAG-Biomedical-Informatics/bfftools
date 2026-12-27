@@ -3,7 +3,7 @@
 MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 ROOT := $(abspath $(MAKEFILE_DIR)/..)
 DOCKERFILE := $(MAKEFILE_DIR)/Dockerfile
-IMAGE ?= beacon2-cbi-tools
+IMAGE ?= bfftools
 
 .PHONY: core annotation shell clean
 

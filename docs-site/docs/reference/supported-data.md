@@ -4,12 +4,12 @@ title: Supported Data
 
 | Input | Command | Output | External resources |
 |---|---|---|---|
-| Beacon metadata workbook (`.xlsx`) | `bff-tools validate` | One BFF JSON file per worksheet | None |
-| BFF collection files (`.json`) | `bff-tools validate` | Validation report | None |
-| Streamed genomic variations (`.json` or `.json.gz`) | `bff-tools validate --gv-vcf` | Validation report | None |
-| Raw VCF (`.vcf`, `.vcf.gz`) | `bff-tools vcf` | Annotated intermediates and BFF genomic variations | Full annotation profile |
-| VCF with compatible SnpEff ANN data | `bff-tools vcf --no-annotate` | `genomicVariationsVcf.json.gz` | None |
-| SNP-array TSV/TXT | `bff-tools tsv` | VCF intermediate, annotated intermediates, and BFF genomic variations | Full annotation profile |
+| Beacon metadata workbook (`.xlsx`) | `bfftools validate` | One BFF JSON file per worksheet | None |
+| BFF collection files (`.json`) | `bfftools validate` | Validation report | None |
+| Streamed genomic variations (`.json` or `.json.gz`) | `bfftools validate --gv-vcf` | Validation report | None |
+| Raw VCF (`.vcf`, `.vcf.gz`) | `bfftools vcf` | Annotated intermediates and BFF genomic variations | Full annotation profile |
+| VCF with compatible SnpEff ANN data | `bfftools vcf --no-annotate` | `genomicVariationsVcf.json.gz` | None |
+| SNP-array TSV/TXT | `bfftools tsv` | VCF intermediate, annotated intermediates, and BFF genomic variations | Full annotation profile |
 
 ## Metadata Collections
 
@@ -37,7 +37,7 @@ VCF records must have a compatible SnpEff ANN header. Raw VCF and all TSV input 
 
 The converter does not filter SNVs or nucleotide indels because `FILTER` is non-PASS or `QUAL` is low. It preserves `FILTER`, `QUAL`, per-sample `FORMAT/DP`, and assembly metadata for downstream review. Sample depth is stored as `caseLevelData[].depth`; aggregate site-level `INFO/DP` is intentionally not mapped because it has limited practical value in a cohort.
 
-Symbolic and structural alleles remain limited and are currently skipped. The regression fixture records current behavior for symbolic copy-number alleles so future converter changes are deliberate and testable.
+Symbolic ALT alleles such as `<DEL>` are skipped. VRS conversion accepts literal A, C, G, T and N sequences. Breakends, spanning-deletion markers (`*`) and missing ALT values cannot be represented as literal alleles.
 
 gVCF reference blocks are not accepted as ordinary variants. Genotype or convert a gVCF to a standard variant VCF before running annotation.
 

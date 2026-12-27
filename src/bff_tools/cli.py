@@ -29,7 +29,9 @@ from .resource_installer import (
 )
 from .validator import (
     ValidatorError,
+    default_schema_dir,
     export_template,
+    packaged_schema_dir,
     print_report,
     validate_inputs,
     validate_schemas,
@@ -93,6 +95,11 @@ def build_parser() -> argparse.ArgumentParser:
     for mode in ("vcf", "tsv"):
         sub = subparsers.add_parser(mode)
         _add_common_options(sub, require_input=True)
+        if mode == "vcf":
+            sub.add_argument(
+                "--reference", metavar="FASTA",
+                help="indexed FASTA for VRS normalization with --no-annotate",
+            )
 
     validate = subparsers.add_parser(
         "validate",
@@ -115,7 +122,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="PATH",
         help="write a fresh Beacon metadata workbook template",
     )
-    validate.add_argument("-s", "--schema-dir")
+    schema_group = validate.add_mutually_exclusive_group()
+    schema_group.add_argument("-s", "--schema-dir", help="custom dereferenced schema directory")
+    schema_group.add_argument(
+        "--schema-version", metavar="VERSION",
+        help="packaged Beacon schema (default: 2.3.0 with --gv-vcf, otherwise 2.0.0)",
+    )
     validate.add_argument("-o", "--out-dir", default=".")
     validate.add_argument("-gv", "--gv", action="store_true")
     validate.add_argument("-gv-vcf", "--gv-vcf", action="store_true")
@@ -237,6 +249,10 @@ def _add_common_options(parser: argparse.ArgumentParser, *, require_input: bool)
     parser.add_argument("-p", "--param", dest="paramfile")
     parser.add_argument("-t", "--threads", dest="threads", type=int)
     parser.add_argument("--genome", choices=("b37", "hs37", "hg19", "hg38"))
+    parser.add_argument(
+        "--variation-format", choices=("vrs", "legacy"),
+        help="BFF variation representation: VRS Allele (default) or LegacyVariation",
+    )
     parser.add_argument("--dataset-id", dest="datasetid")
     parser.add_argument("--sample-id", dest="sampleid")
     parser.add_argument(
@@ -304,6 +320,8 @@ def _validate_args(arg: dict[str, object]) -> None:
 def handle_validate(arg: dict[str, object]) -> int:
     template_out = arg.get("template_out")
     if template_out:
+        if arg.get("schema_version") is not None:
+            raise ValidatorError("--schema-version selects validation schemas, not a template")
         if arg.get("check_schema"):
             raise ValidatorError(
                 "--template-out and --check-schema are separate operations"
@@ -313,7 +331,16 @@ def handle_validate(arg: dict[str, object]) -> int:
         return 0
 
     input_files = [Path(str(path)) for path in arg.get("input_files") or []]
-    schema_dir = Path(str(arg["schema_dir"])) if arg.get("schema_dir") else None
+    if arg.get("schema_dir"):
+        schema_dir = Path(str(arg["schema_dir"]))
+        print(f"Custom Beacon schemas: {schema_dir}")
+    else:
+        version = arg.get("schema_version")
+        schema_dir = (
+            packaged_schema_dir(str(version)) if version is not None
+            else default_schema_dir(streamed_genomic=bool(arg.get("gv_vcf")))
+        )
+        print(f"Beacon schema: {schema_dir.name}")
     if not input_files:
         if not arg.get("check_schema"):
             raise ValidatorError(

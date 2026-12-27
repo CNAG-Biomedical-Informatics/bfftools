@@ -90,7 +90,9 @@ def current_schema_version() -> str:
     return version
 
 
-def default_schema_dir() -> Path:
+def default_schema_dir(*, streamed_genomic: bool = False) -> Path:
+    if streamed_genomic:
+        return packaged_schema_dir("2.3.0")
     version = current_schema_version()
     directory = SCHEMA_ROOT / version
     if not directory.is_dir():
@@ -98,6 +100,19 @@ def default_schema_dir() -> Path:
             f"Current schema directory does not exist for {version}: {directory}"
         )
     return directory
+
+
+def packaged_schema_dir(version: str) -> Path:
+    name = "v" + version.removeprefix("v")
+    if SCHEMA_VERSION_RE.fullmatch(name) and (SCHEMA_ROOT / name / "manifest.json").is_file():
+        return SCHEMA_ROOT / name
+    available = sorted(
+        entry.name[1:] for entry in SCHEMA_ROOT.iterdir()
+        if SCHEMA_VERSION_RE.fullmatch(entry.name) and (entry / "manifest.json").is_file()
+    )
+    raise ValidatorError(
+        f"Unknown Beacon schema version {version!r}. Available: {', '.join(available)}"
+    )
 
 
 def template_path() -> Path:
@@ -231,7 +246,7 @@ def _schema_validator(
         from jsonschema.validators import validator_for
     except ImportError as exc:
         raise ValidatorError(
-            "JSON validation requires the 'jsonschema' package; reinstall beacon2-cbi-tools"
+            "JSON validation requires the 'jsonschema' package; reinstall bfftools"
         ) from exc
 
     validator_class = validator_for(schema)
@@ -340,7 +355,7 @@ def _validate_workbook(
         from openpyxl import load_workbook
     except ImportError as exc:
         raise ValidatorError(
-            "XLSX validation requires the 'openpyxl' package; reinstall beacon2-cbi-tools"
+            "XLSX validation requires the 'openpyxl' package; reinstall bfftools"
         ) from exc
 
     try:
@@ -572,7 +587,7 @@ def validate_inputs(
     for path in paths:
         if not path.is_file():
             raise ValidatorError(f"Input file does not exist: {path}")
-    selected_schema_dir = (schema_dir or default_schema_dir()).resolve()
+    selected_schema_dir = (schema_dir or default_schema_dir(streamed_genomic=streamed_genomic)).resolve()
     if not selected_schema_dir.is_dir():
         raise ValidatorError(f"Schema directory does not exist: {selected_schema_dir}")
     workbook_inputs = [path for path in paths if path.suffix.lower() == ".xlsx"]
@@ -622,7 +637,7 @@ def print_report(
 ) -> None:
     use_color = console.colors_enabled(no_color=no_color)
     header_prefix = "" if no_emoji else "🧬 "
-    print(_colorize(f"{header_prefix}BFF Tools Validator  v{VERSION}", BOLD, CYAN, use_color=use_color))
+    print(_colorize(f"{header_prefix}BFFtools Validator  v{VERSION}", BOLD, CYAN, use_color=use_color))
     print(
         _colorize(
             "Build and validate BFF metadata from XLSX, or validate existing BFF JSON",

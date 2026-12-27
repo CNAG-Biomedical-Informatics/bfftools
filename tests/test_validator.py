@@ -166,7 +166,7 @@ class ValidatorTests(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             print_report(report, no_color=True)
         rendered = output.getvalue()
-        self.assertIn("🧬 BFF Tools Validator", rendered)
+        self.assertIn("🧬 BFFtools Validator", rendered)
         self.assertIn(
             "Build and validate BFF metadata from XLSX, or validate existing BFF JSON",
             rendered,

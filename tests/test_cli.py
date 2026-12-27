@@ -68,6 +68,26 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertIn("Schema self-validation passed", stdout.getvalue())
 
+    def test_select_validation_version_per_call(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data = Path(tmpdir) / "individuals.json"
+            data.write_text(json.dumps([{
+                "id": "test", "sex": {"id": "NCIT:C20197"},
+                "measurements": [{"assayCode": {"id": "LOINC:1"}}],
+            }]), encoding="utf-8")
+            for args, version, status in (
+                (["--schema-version", "2.3.0"], "v2.3.0", 1),
+                ([], "v2.0.0", 0),  # Only the newer schema reads measurements.
+            ):
+                stdout = io.StringIO()
+                with contextlib.redirect_stdout(stdout):
+                    self.assertEqual(cli.main(["validate", "-i", str(data), *args]), status)
+                self.assertIn(f"Beacon schema: {version}", stdout.getvalue())
+                if status:
+                    self.assertIn("measurementValue", stdout.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.main(["validate", "--schema-version", "2.3.0", "--schema-dir", "local"])
+
     def test_validate_cli_can_self_validate_registry_without_input(self) -> None:
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
@@ -379,26 +399,34 @@ class CliTests(unittest.TestCase):
     def test_goodbye_list_is_not_empty(self) -> None:
         self.assertTrue(cli.GOODBYES)
 
-    def test_bin_bff_tools_help_runs(self) -> None:
-        result = subprocess.run(
-            [str(ROOT / "bin" / "bff-tools"), "--help"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        self.assertIn("usage: bff-tools", result.stdout)
-        self.assertIn("validate", result.stdout)
+    def test_checkout_launchers_support_both_command_names(self) -> None:
+        for name in ("bfftools", "bff-tools"):
+            with self.subTest(name=name):
+                command = ROOT / "bin" / name
+                self.assertFalse(command.is_symlink())
+                help_result = subprocess.run(
+                    [command, "--help"], capture_output=True, text=True, check=True
+                )
+                self.assertIn(f"usage: {name} ", help_result.stdout)
+                self.assertIn("validate", help_result.stdout)
+                version = subprocess.run(
+                    [command, "--version"], capture_output=True, text=True, check=True
+                )
+                self.assertEqual(version.stdout.strip(), cli.VERSION)
+                self.assertEqual(version.stderr, "")
 
     def test_bin_bff_tools_beaconizes_annotated_vcf_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             project_dir = Path(tmpdir) / "beaconized"
             result = subprocess.run(
                 [
-                    str(ROOT / "bin" / "bff-tools"),
+                    str(ROOT / "bin" / "bfftools"),
                     "vcf",
                     "--input",
                     str(ANNOTATED_VCF),
                     "--no-annotate",
+                    "--variation-format",
+                    "legacy",
                     "--browser",
                     "--genome",
                     "hg19",

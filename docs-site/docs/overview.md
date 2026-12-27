@@ -17,13 +17,13 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
   </div>
 </div>
 
-**Beacon v2 CBI Tools** does one job: it prepares data in the Beacon Friendly Format (BFF) for Beacon v2. Its command-line interface is called **`bff-tools`**.
+**BFFtools** prepares and validates Beacon Friendly Format (BFF) data for Beacon v2. The command-line interface is `bfftools`.
 
 <div className="beaconFlowDiagramFrame">
   <img
     className="beaconFlowDiagram"
     src={useBaseUrl('/img/beaconization-workflow.svg')}
-    alt="Flow from metadata, VCF, and SNP-array inputs through bff-tools to portable BFF files, followed by an independently deployed storage layer and Beacon API"
+    alt="Flow from metadata, VCF, and SNP-array inputs through bfftools to portable BFF files, followed by an independently deployed storage layer and Beacon API"
   />
 </div>
 
@@ -61,11 +61,11 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 
 | Command | Use it for |
 |---|---|
-| `bff-tools doctor` | Check installed capabilities and annotation-resource readiness without running a pipeline |
-| `bff-tools demo` | Verify an installation and inspect generated BFF without external annotation resources |
-| `bff-tools validate` | Build and validate BFF metadata from XLSX, or validate existing BFF JSON |
-| `bff-tools vcf` | Convert a VCF or VCF.gz file into BFF `genomicVariations` |
-| `bff-tools tsv` | Convert supported SNP-array text data through VCF into BFF |
+| `bfftools doctor` | Check installed capabilities and annotation-resource readiness without running a pipeline |
+| `bfftools demo` | Verify an installation and inspect generated BFF without external annotation resources |
+| `bfftools validate` | Build and validate BFF metadata from XLSX, or validate existing BFF JSON |
+| `bfftools vcf` | Convert a VCF or VCF.gz file into BFF `genomicVariations` |
+| `bfftools tsv` | Convert supported SNP-array text data through VCF into BFF |
 
 Raw VCF and SNP-array workflows require the [full annotation data](getting-started/annotation-data.md) to add ANN, dbNSFP, ClinVar, and COSMIC fields before conversion. Annotation is enabled by default. Use `--no-annotate` only for a VCF that already contains a compatible SnpEff `ANN` header and annotations.
 

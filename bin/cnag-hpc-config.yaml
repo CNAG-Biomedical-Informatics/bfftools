@@ -33,7 +33,7 @@ mem: 8G
 # Optional: Temporary directory (default: /tmp)
 tmpdir: "{base}/tmp"
 
-# Deprecated since 2.0.13: MongoDB loading is no longer part of bff-tools.
+# Deprecated since 2.0.13: MongoDB loading is no longer part of bfftools.
 # These paths are kept as migration references until the external bundle is repackaged.
 #mongoimport: "{base}/soft/mongodb-database-tools-ubuntu2404-{arch}-100.11.0/bin/mongoimport"
 #mongostat: "{base}/soft/mongodb-database-tools-ubuntu2404-{arch}-100.11.0/bin/mongostat"

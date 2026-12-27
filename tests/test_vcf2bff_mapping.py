@@ -222,6 +222,21 @@ class VcfMappingTests(unittest.TestCase):
                     expected,
                 )
 
+    def test_clinvar_per_transcript_ids_are_unique_in_vrs_only(self) -> None:
+        variant = {"CHROM": "22", "POS": "100", "REF": "C", "ALT": "T"}
+        repeated = {"dbNSFP_clinvar_id": "777662,777662"}
+        ids = vcf2bff.map_identifiers(variant, repeated)
+        self.assertEqual(ids["clinvarVariantId"], "clinvar:777662")
+        self.assertEqual(len(ids["variantAlternativeIds"]), 1)
+        legacy = vcf2bff.map_identifiers(variant, repeated, legacy=True)
+        self.assertEqual(legacy["clinvarVariantId"], "clinvar:777662,777662")
+        distinct = vcf2bff.map_identifiers(variant, {"dbNSFP_clinvar_id": "12,34,.,12"})
+        self.assertNotIn("clinvarVariantId", distinct)
+        self.assertEqual(
+            [entry["id"] for entry in distinct["variantAlternativeIds"]],
+            ["ClinVar:12", "ClinVar:34"],
+        )
+
     def test_external_and_transcript_identifiers_require_complete_pairs(self) -> None:
         variant = {"CHROM": "22", "POS": "100", "REF": "A", "ALT": "G"}
         identifiers = vcf2bff.map_identifiers(
@@ -342,6 +357,7 @@ class VcfMappingTests(unittest.TestCase):
             ],
             genome="hg19",
             dataset_id="dataset-1",
+            variation_format="legacy",
             provenance={"version": "test"},
             annotated_with={"toolName": "SnpEff"},
         )
@@ -432,6 +448,7 @@ class VcfMappingTests(unittest.TestCase):
                     dataset_id="dataset",
                     provenance={},
                     annotated_with={},
+                    variation_format="legacy",
                 )
                 self.assertEqual(record["_position"]["refseqId"], expected)
                 expected_prefix = expected if expected.startswith("chr") else f"chr{expected}"
@@ -563,6 +580,7 @@ class VcfMappingTests(unittest.TestCase):
                         genome="hg19",
                         dataset_id="dataset",
                         provenance={"version": "test"},
+                        variation_format="legacy",
                     )
                 )
 

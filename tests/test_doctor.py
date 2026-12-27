@@ -47,7 +47,7 @@ class DoctorTests(unittest.TestCase):
         rendered = output.getvalue()
         self.assertIn("[WARN] Raw VCF annotation", rendered)
         self.assertIn("CORE READY (annotation not configured)", rendered)
-        self.assertIn("bff-tools install-resources", rendered)
+        self.assertIn("bfftools install-resources", rendered)
         self.assertNotIn("\033[", rendered)
 
     def test_valid_standard_bundle_and_profile_are_ready(self) -> None:
@@ -141,7 +141,7 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("Correct the reported hg19", output.getvalue())
 
     def test_missing_environment_configuration_fails_without_traceback(self) -> None:
-        missing = "/definitely/missing/bff-tools-doctor.yaml"
+        missing = "/definitely/missing/bfftools-doctor.yaml"
         output = io.StringIO()
         with mock.patch.dict(
             os.environ, {CONFIG_PATH_ENV: missing}, clear=True

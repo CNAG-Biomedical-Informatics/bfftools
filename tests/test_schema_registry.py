@@ -19,6 +19,37 @@ from bff_tools.validator import ValidatorError  # noqa: E402
 
 
 class SchemaRegistryTests(unittest.TestCase):
+    def test_v230_snapshot_is_self_contained_and_does_not_change_default(self) -> None:
+        schema_dir = validator.packaged_schema_dir("2.3.0")
+        self.assertEqual(schema_dir, validator.packaged_schema_dir("v2.3.0"))
+        self.assertEqual(validator.default_schema_dir().name, "v2.0.0")
+        manifest = json.loads((schema_dir / "manifest.json").read_bytes())
+        self.assertEqual(manifest["schemaVersion"], schema_dir.name)
+        self.assertEqual(set(manifest["collections"]), set(validator.COLLECTIONS))
+        validator.validate_schemas(schema_dir=schema_dir, announce=False)
+        for collection, metadata in manifest["collections"].items():
+            with self.subTest(collection=collection):
+                payload = (schema_dir / metadata["path"]).read_bytes()
+                self.assertEqual(hashlib.sha256(payload).hexdigest(), metadata["sha256"])
+                if collection != "genomicVariations":
+                    self.assertNotIn(b'"$ref"', payload)
+                    continue
+                # The only retained reference is local, for recursive GKM extensions.
+                self.assertNotIn(b'"$ref"', payload.replace(b'"$ref": "#/$defs/Extension"', b""))
+                schema = json.loads(payload)
+                extension = validator._schema_validator({
+                    "$schema": schema["$schema"], "$defs": schema["$defs"], "$ref": "#/$defs/Extension"
+                })
+                nested = {"name": "outer", "value": 1, "extensions": [{"name": "inner", "value": 2}]}
+                self.assertTrue(extension.is_valid(nested))
+                del nested["extensions"][0]["value"]
+                self.assertFalse(extension.is_valid(nested))
+
+    def test_version_selection_rejects_unknown_versions_and_paths(self) -> None:
+        for version in ("", "2.1.0", "v2.3", "../v2.3.0", "2.3.0/.."):
+            with self.subTest(version=version), self.assertRaisesRegex(ValidatorError, "2.0.0, 2.3.0"):
+                validator.packaged_schema_dir(version)
+
     def test_current_schema_manifest_matches_complete_dereferenced_set(self) -> None:
         version = validator.current_schema_version()
         schema_dir = validator.default_schema_dir()

@@ -79,7 +79,14 @@ else
 fi
 
 echo "# Running vcf2bff conversion"
-FORMAT_ARGS=()
+FORMAT_ARGS=(--variation-format "$VARIATION_FORMAT")
+if [ "$VARIATION_FORMAT" = "vrs" ]; then
+    # SnpEff uses hg19 for hs37; VRS needs the actual assembly, not its SnpEff alias.
+    GENOME="$ASSEMBLY"
+    if [ -n "${REF:-}" ]; then
+        FORMAT_ARGS+=(--reference "$REF")
+    fi
+fi
 if [ "$JSONL" == "true" ]; then
     FORMAT_ARGS+=(--jsonl)
 fi

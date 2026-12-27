@@ -115,7 +115,7 @@ def write_workbook(headers: dict[str, list[str]], output_path: Path) -> None:
         from openpyxl.utils import get_column_letter
     except ImportError as exc:  # pragma: no cover - normal project installs include it
         raise RuntimeError(
-            "workbook generation requires openpyxl; install beacon2-cbi-tools first"
+            "workbook generation requires openpyxl; install bfftools first"
         ) from exc
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

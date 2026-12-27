@@ -190,6 +190,7 @@ def _external_ids(variant: dict[str, Any], prefix: str) -> list[str]:
 def variant_to_row(variant: dict[str, Any]) -> dict[str, Any]:
     position = variant.get("_position") if isinstance(variant.get("_position"), dict) else {}
     variation = variant.get("variation") if isinstance(variant.get("variation"), dict) else {}
+    source = position if variation.get("type") == "Allele" else variation
     location = variation.get("location") if isinstance(variation.get("location"), dict) else {}
     interval = location.get("interval") if isinstance(location.get("interval"), dict) else {}
     start = interval.get("start") if isinstance(interval.get("start"), dict) else {}
@@ -243,11 +244,11 @@ def variant_to_row(variant: dict[str, Any]) -> dict[str, Any]:
         "assemblyId": position.get("assemblyId", ""),
         "refseqId": position.get("refseqId", ""),
         "position": start.get("value", position.get("startInteger", "")),
-        "referenceBases": variation.get("referenceBases", ""),
-        "alternateBases": variation.get("alternateBases", ""),
+        "referenceBases": source.get("referenceBases", ""),
+        "alternateBases": source.get("alternateBases", ""),
         "QUAL": quality.get("QUAL", ""),
         "FILTER": quality.get("FILTER", ""),
-        "variantType": variation.get("variantType", ""),
+        "variantType": source.get("variantType", ""),
         "genomicHGVSId": identifiers.get("genomicHGVSId", ""),
         "geneIds": _join(genes),
         "molecularEffects": _join(effects),
@@ -458,7 +459,7 @@ def generate_browser_report(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Generate a standalone BFF Tools Browser report")
+    parser = argparse.ArgumentParser(description="Generate a standalone BFFtools Browser report")
     parser.add_argument("-i", "--input", required=True, type=Path)
     parser.add_argument("--panel-dir", required=True, type=Path)
     parser.add_argument("--project-id", required=True)

@@ -1,14 +1,14 @@
-# `bff-tools`
+# `bfftools`
 
-`bin/bff-tools` is a source-checkout shim for the packaged `bff-tools` command. It adds `src/` to `PYTHONPATH` and invokes the same Python CLI installed by `pip`.
+`bin/bfftools` runs the CLI from this checkout. `bin/bff-tools` remains available for existing scripts. Both are regular executable files that call the same Python entry point as the installed commands.
 
 ```bash
-bin/bff-tools --help
-bin/bff-tools validate --help
-bin/bff-tools vcf --help
-bin/bff-tools tsv --help
-bin/bff-tools install-resources --help
-bin/bff-tools test --help
+bin/bfftools --help
+bin/bfftools validate --help
+bin/bfftools vcf --help
+bin/bfftools tsv --help
+bin/bfftools install-resources --help
+bin/bfftools test --help
 ```
 
 The public workflows are:

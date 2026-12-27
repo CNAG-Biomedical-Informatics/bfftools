@@ -40,6 +40,24 @@
   backdrop-filter: blur(10px);
 }
 
+.navbar__logo img {
+  width: 22px;
+}
+
+/* The lighthouse has wide white margins on both sides. */
+.navbar__logo img,
+.bff-logo {
+  flex: none;
+  object-fit: cover;
+  object-position: 48% center;
+}
+
+[data-theme='dark'] .navbar__logo img,
+[data-theme='dark'] .bff-logo {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+
 .beaconDocHero {
   margin: 0 0 2rem;
   padding: 1.5rem;

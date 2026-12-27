@@ -75,6 +75,8 @@ class IntegrationTests(unittest.TestCase):
         validation, validation_env = commands[1]
         self.assertEqual(conversion[:3], [sys.executable, "-m", "bff_tools"])
         self.assertIn(str(integration.INPUT_VCF), conversion)
+        self.assertEqual(conversion[conversion.index("--variation-format") + 1], "legacy")
+        self.assertEqual(validation[validation.index("--schema-version") + 1], "2.0.0")
         self.assertIn("--verbose", conversion)
         self.assertEqual(conversion[conversion.index("--threads") + 1], "3")
         self.assertIn("validate", validation)
@@ -122,7 +124,7 @@ class IntegrationTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(integration.IntegrationTestError, "does not exist"):
                 integration.run_annotation_integration(
-                    data_dir="/definitely/missing/bff-tools-data"
+                    data_dir="/definitely/missing/bfftools-data"
                 )
 
         with tempfile.TemporaryDirectory() as tmpdir:

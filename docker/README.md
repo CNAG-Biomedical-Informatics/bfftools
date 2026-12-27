@@ -13,7 +13,7 @@ The image does **not** install MongoDB, `mongosh`, or MongoDB Database Tools. `b
 
 ## 1. Pull the Published Image
 
-Use a numbered tag for reproducible work. `latest` follows the newest published release:
+The commands below use the 2.0.13 image published as `manuelrueda/beacon2-cbi-tools`. For the development version, [build locally](#7-build-locally). Use a numbered tag for reproducible work.
 
 ```bash
 docker pull manuelrueda/beacon2-cbi-tools:latest
@@ -101,7 +101,7 @@ dbNSFP and ClinVar fields are not mandatory for parsing, but they are strongly r
 
 ## 6. Open an Interactive Shell
 
-The normal image entry point is `bff-tools`. Override it only when a shell is useful for inspecting mounts or logs:
+The entry point is `bfftools` in new builds and `bff-tools` in 2.0.13. Override it only when a shell is useful for inspecting mounts or logs:
 
 ```bash
 docker run --rm -it \
@@ -137,12 +137,12 @@ version=$(python3 -c 'import runpy; print(runpy.run_path("src/bff_tools/version.
 docker build --target core \
   --build-arg BFF_TOOLS_VERSION="$version" \
   --build-arg VCS_REF="$(git rev-parse HEAD)" \
-  -t beacon2-cbi-tools:core -f docker/Dockerfile .
+  -t bfftools:core -f docker/Dockerfile .
 
 docker build --target runtime \
   --build-arg BFF_TOOLS_VERSION="$version" \
   --build-arg VCS_REF="$(git rev-parse HEAD)" \
-  -t beacon2-cbi-tools:annotation -f docker/Dockerfile .
+  -t bfftools:annotation -f docker/Dockerfile .
 ```
 
 The `core` target supports metadata validation and `--no-annotate` VCF conversion. The default `runtime` target adds the annotation executables but still requires the external databases.
@@ -150,14 +150,14 @@ The `core` target supports metadata validation and `--no-annotate` VCF conversio
 Inspect the recorded source revision with:
 
 ```bash
-docker inspect beacon2-cbi-tools:annotation \
+docker inspect bfftools:annotation \
   --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}'
 ```
 
 The manual Docker GitHub Action follows the same source model: it checks out
 the `release_tag` entered when launching the workflow, verifies that it matches
 the Python package version, records that exact commit, and
-publishes both `manuelrueda/beacon2-cbi-tools:<VERSION>` and `:latest`. For a
+publishes both `manuelrueda/bfftools:<VERSION>` and `:latest`. For a
 release, create and push the release tag first, then enter that tag when
 launching the action. Pull an immutable image digest when byte-for-byte identity with a
 published image is required.

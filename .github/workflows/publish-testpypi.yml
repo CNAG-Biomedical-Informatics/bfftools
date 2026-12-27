@@ -30,14 +30,15 @@ jobs:
 
       - name: Test the built wheel
         run: |
-          python -m venv /tmp/bff-tools-wheel-test
-          /tmp/bff-tools-wheel-test/bin/python -m pip install dist/*.whl
+          python -m venv /tmp/bfftools-wheel-test
+          /tmp/bfftools-wheel-test/bin/python -m pip install dist/*.whl
           cd /tmp
-          /tmp/bff-tools-wheel-test/bin/bff-tools --version
-          /tmp/bff-tools-wheel-test/bin/bff-tools doctor --no-color
-          /tmp/bff-tools-wheel-test/bin/bff-tools validate --check-schema
-          /tmp/bff-tools-wheel-test/bin/bff-tools demo \
-            --output-dir /tmp/bff-tools-testpypi-demo --no-browser
+          /tmp/bfftools-wheel-test/bin/bfftools --version
+          /tmp/bfftools-wheel-test/bin/bff-tools --version
+          /tmp/bfftools-wheel-test/bin/bfftools doctor --no-color
+          /tmp/bfftools-wheel-test/bin/bfftools validate --check-schema
+          /tmp/bfftools-wheel-test/bin/bfftools demo \
+            --output-dir /tmp/bfftools-testpypi-demo --no-browser
 
       - name: Upload distributions
         uses: actions/upload-artifact@v4
@@ -50,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: testpypi
-      url: https://test.pypi.org/p/beacon2-cbi-tools
+      url: https://test.pypi.org/p/bfftools
     permissions:
       id-token: write
     steps:

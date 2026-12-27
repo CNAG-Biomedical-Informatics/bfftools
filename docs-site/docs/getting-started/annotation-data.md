@@ -19,7 +19,7 @@ The current BFF converter requires ANN and uses dbNSFP and ClinVar extensively. 
 Allow at least **200 GB** for the distributed bundle, extraction, indexes, temporary files, and annotation intermediates. Production cohorts may require considerably more working space.
 
 :::note[Third-party licenses]
-Beacon v2 CBI Tools is distributed under GPLv3. Third-party executables and biological resources in the external annotation bundle retain their own licenses and terms; they are not relicensed under the toolkit's license. Users are responsible for reviewing and complying with those terms.
+BFFtools is distributed under GPLv3. Third-party executables and biological resources in the external annotation bundle retain their own licenses and terms; they are not relicensed under the toolkit's license. Users are responsible for reviewing and complying with those terms.
 :::
 
 Reference databases have their own terms of use. In particular, confirm that your use of dbNSFP and COSMIC complies with their academic or institutional licenses before downloading or redistributing data.
@@ -40,7 +40,7 @@ Choose the persistent directory that will contain `databases/`, `soft/`, and wri
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools install-resources
+bfftools install-resources
 ```
 
 Use a clean directory when replacing `r1` or `r2`. The installer deliberately refuses to overlay an unversioned existing `databases/` or `soft/` layout, which prevents obsolete files from surviving an upgrade.
@@ -50,10 +50,10 @@ The command downloads only missing `r3` files, resumes an interrupted part, veri
 Google Drive may reject or throttle the download after several large parts. Completed parts are retained, and rerunning the command later resumes the interrupted part. To download a rejected part through a browser, print the public folder and individual links without starting another automatic download:
 
 ```bash
-bff-tools install-resources --print-links
+bfftools install-resources --print-links
 ```
 
-Download the named files into `$BFF_TOOLS_DATA`, then rerun `bff-tools install-resources`; existing non-empty files are reused. If checksum verification identifies a bad or incomplete part, remove only that part and rerun. After successful extraction, the split parts and assembled archive may be removed when storage is limited; retain the checksum manifest with the run provenance.
+Download the named files into `$BFF_TOOLS_DATA`, then rerun `bfftools install-resources`; existing non-empty files are reused. If checksum verification identifies a bad or incomplete part, remove only that part and rerun. After successful extraction, the split parts and assembled archive may be removed when storage is limited; retain the checksum manifest with the run provenance.
 
 ## Select the Bundle
 
@@ -104,7 +104,7 @@ docker run --rm \
   -v "$PWD:/work" \
   -v "/absolute/path/to/beacon2-cbi-tools-data:/beacon2-cbi-tools-data" \
   -e BFF_TOOLS_DATA=/beacon2-cbi-tools-data \
-  beacon2-cbi-tools:annotation \
+  bfftools:annotation \
   vcf -i /work/cohort.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
@@ -118,7 +118,7 @@ Install Java and the configured bcftools binary, then select the host-visible bu
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools vcf \
+bfftools vcf \
   -i cohort.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
@@ -132,7 +132,7 @@ On a scheduler, request memory and temporary storage for both Java annotation an
 Inspect one assembly profile without starting a pipeline:
 
 ```bash
-bff-tools doctor --genome hg38
+bfftools doctor --genome hg38
 ```
 
 For the standard layout, doctor verifies the `r3` marker, top-level bundle directories, Java, bcftools, SnpEff/SnpSift, FASTA, ClinVar, COSMIC, dbNSFP, and the writable temporary directory. A custom `--config` or `BFF_TOOLS_CONFIG` layout is validated from its resolved paths and does not require the standard bundle marker.
@@ -142,24 +142,24 @@ The normal `vcf` and `tsv` commands repeat the relevant preflight before creatin
 ## Packaged Integration Test
 
 :::note[Maintainer check]
-`bff-tools test` is intended for application developers and annotation-bundle maintainers. Routine users do not need to run it before beaconizing data.
+`bfftools test` is intended for application developers and annotation-bundle maintainers. Routine users do not need to run it before beaconizing data.
 :::
 
 Distributions include a compact chromosome 1 input fixture and its versioned reference BFF output. Exercise the installed application and selected annotation bundle through the CLI:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools test
+bfftools test
 ```
 
 Temporary output is removed after a successful run. Retain the generated project for inspection when diagnosing an installation:
 
 ```bash
-bff-tools test --output-dir annotation-integration-review --verbose
+bfftools test --output-dir annotation-integration-review --verbose
 ```
 
 The parent test stages use colored `[PASS]`, `[INFO]`, and `[FAIL]` labels while annotation output continues to stream. Use `--no-color` or either `NO_COLOR=1` or `ANSI_COLORS_DISABLED=1` for plain logs.
 
 This built-in test starts from a compact raw **1000 Genomes GRCh37 chromosome 1** VCF packaged with the application. It runs bcftools normalization, SnpEff, dbNSFP, ClinVar, COSMIC, Python VCF-to-BFF conversion, streamed schema validation, and semantic comparison of all 1,044 emitted records. The fixture needs no separate download, but the annotation bundle must exist at `BFF_TOOLS_DATA` or be supplied with `--data-dir`. The manually dispatched GitHub Actions workflow invokes this same compact test on a self-hosted runner.
 
-This compact test is distinct from the full CINECA chromosome 22 release gate. The latter is also GRCh37/hs37d5 and covers 1,103,547 raw records, 1,110,240 normalized records, and 2,504 samples. Its files remain outside Git. Beacon v2 CBI Tools performs the full annotation, conversion, and validation run, but `bff-tools test` does not select or download that fixture. See [Full CINECA Release Fixture](../reference/validation-and-reproducibility#full-cineca-release-fixture) for the exact procedure.
+This compact test is distinct from the full CINECA chromosome 22 release gate. The latter is also GRCh37/hs37d5 and covers 1,103,547 raw records, 1,110,240 normalized records, and 2,504 samples. Its files remain outside Git. BFFtools performs the full annotation, conversion, and validation run, but `bfftools test` does not select or download that fixture. See [Full CINECA Release Fixture](../reference/validation-and-reproducibility#full-cineca-release-fixture) for the exact procedure.

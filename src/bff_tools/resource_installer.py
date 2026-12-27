@@ -47,7 +47,7 @@ def resolve_data_directory(value: str | None = None) -> Path:
 
 
 def print_download_links() -> None:
-    print(f"Beacon v2 CBI Tools annotation bundle {BUNDLE_REVISION}")
+    print(f"BFFtools annotation bundle {BUNDLE_REVISION}")
     print(f"Folder: {FOLDER_URL}")
     for filename, file_id in BUNDLE_FILES.items():
         print(f"{filename}\n  {google_drive_url(file_id)}")
@@ -58,7 +58,7 @@ def _gdown_download(url: str, destination: Path) -> object:
         import gdown
     except ImportError as exc:  # pragma: no cover - declared package dependency
         raise ResourceInstallError(
-            "Automatic download requires gdown; reinstall beacon2-cbi-tools"
+            "Automatic download requires gdown; reinstall bfftools"
         ) from exc
     try:
         return gdown.download(url, str(destination), quiet=False, resume=True)

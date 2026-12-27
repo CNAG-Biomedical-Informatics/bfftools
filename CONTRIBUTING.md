@@ -1,6 +1,6 @@
 # Contributing
 
-Beacon v2 CBI Tools welcomes focused bug reports, documentation corrections, interoperability findings, and tested code contributions.
+BFFtools welcomes focused bug reports, documentation corrections, interoperability findings, and tested code contributions.
 
 ## Before Opening an Issue
 

@@ -22,6 +22,8 @@ Use `singularity` in place of `apptainer` on clusters that retain the older comm
 
 ## 2. Pull the Image
 
+The published 2.0.13 image provides `bff-tools`, so the examples below use that spelling. Images built from the BFFtools checkout also provide `bfftools`.
+
 Put cache and temporary files on project storage rather than a small home directory:
 
 ```bash

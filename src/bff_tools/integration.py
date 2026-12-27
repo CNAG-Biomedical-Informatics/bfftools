@@ -81,6 +81,8 @@ def _run_in_project(
         "--param",
         str(PARAMETERS),
         "--annotate",
+        "--variation-format",
+        "legacy",
         "--no-browser",
         "--project-dir",
         str(project_dir),
@@ -106,6 +108,8 @@ def _run_in_project(
         "--input",
         str(actual),
         "--gv-vcf",
+        "--schema-version",
+        "2.0.0",
         "--no-emoji",
         "--no-color",
     ]
@@ -147,7 +151,7 @@ def run_annotation_integration(
     run: Callable[..., subprocess.CompletedProcess[object]] = subprocess.run,
 ) -> Path | None:
     console.section(
-        f"Beacon v2 CBI Tools {VERSION} test",
+        f"BFFtools {VERSION} test",
         console.CYAN,
         no_color=no_color,
     )
@@ -215,7 +219,7 @@ def run_annotation_integration(
         )
         return project_dir
 
-    with tempfile.TemporaryDirectory(prefix="bff-tools-integration-") as tmpdir:
+    with tempfile.TemporaryDirectory(prefix="bfftools-integration-") as tmpdir:
         _run_in_project(
             Path(tmpdir) / "annotation-integration",
             data_dir=resolved_data,

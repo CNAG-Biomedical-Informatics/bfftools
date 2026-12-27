@@ -63,7 +63,7 @@ class RedactionTests(unittest.TestCase):
                 config={"service_uri": "https://root:secret@example.org/api"},
                 param={"projectdir": "job", "pipeline": {}},
                 version="test",
-                executable=Path("bin/bff-tools"),
+                executable=Path("bin/bfftools"),
                 no_color=True,
                 no_emoji=True,
             )

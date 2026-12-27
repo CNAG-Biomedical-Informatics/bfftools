@@ -6,31 +6,35 @@ Schema validation is necessary, but it is not evidence that a dataset is biologi
 
 ## What Validation Establishes
 
-With XLSX input, `bff-tools validate` first builds BFF JSON collections from the populated worksheets and writes each collection that passes validation. With JSON input, it validates existing collections without rewriting them. Both paths check every entity against the packaged dereferenced Beacon v2 schema and catch missing required properties, incompatible JSON types, malformed ontology structures, invalid enumerations, and other structural constraints.
+With XLSX input, `bfftools validate` first builds BFF JSON collections from the populated worksheets and writes each collection that passes validation. With JSON input, it validates existing collections without rewriting them. Both paths check every entity against the packaged dereferenced Beacon v2 schema and catch missing required properties, incompatible JSON types, malformed ontology structures, invalid enumerations, and other structural constraints.
 
 The Python validator is regression-tested against all 10,018 records in the CINECA synthetic workbook. All six generated collections must match the versioned reference files byte-for-byte.
 
 ## Schema Versions
 
-The package retains each dereferenced Beacon schema set under its specification version. `CURRENT` selects the one version used by default by `bff-tools validate`; archived versions remain available for reproducibility but are not maintained as additional active targets.
+Streamed genomic validation (`--gv-vcf`) defaults to **Beacon 2.3.0**. Other validation, including the packaged workbook, defaults to **Beacon 2.0.0**. To check metadata against **2.3.0**:
+
+```bash
+bfftools validate --schema-version 2.3.0 -i individuals.json
+```
+
+The command prints the selected version. It does not convert the records or change the default. For example, 2.0.0 uses `measures` on individuals and 2.3.0 uses `measurements`. A schema may accept an extra field without checking its contents.
 
 Every schema version includes a manifest with its source revision and SHA-256 checksums. The CINECA workbook and its generated BFF collections use the same version hierarchy, keeping each input/output pair together. Documentation uses `CINECA_synthetic_cohort_EUROPE_UK1/current/`, while top-level CINECA paths remain compatibility aliases to the same snapshot.
 
-Use `--schema-dir` when an explicit archived or local dereferenced schema set is required:
+For custom dereferenced schemas, use `--schema-dir` instead of `--schema-version`:
 
 ```bash
-bff-tools validate -i metadata.json \
+bfftools validate -i individuals.json \
   --schema-dir /path/to/schemas/v2.0.0
 ```
-
-The current package supports Beacon schema `v2.0.0`.
 
 ### Schema Self-validation
 
 Normal validation checks BFF records against the selected schema. Schema maintainers can additionally verify that each selected schema itself conforms to its declared JSON Schema dialect:
 
 ```bash
-bff-tools validate --check-schema
+bfftools validate --check-schema
 ```
 
 Used alone, the command checks all seven schemas. Add `--schema-dir DIR` to inspect another dereferenced registry, or combine `--check-schema` with `--input` to check only the selected collection schemas before validating their records. This replaces the former Perl validator's debug-only self-check. The Python implementation uses the official meta-schema bundled with `jsonschema`, requires no network access for the packaged dereferenced schemas, and reports the exact schema path when a keyword is malformed. The packaged schema registry is also self-validated in the test suite.
@@ -72,10 +76,10 @@ There are two intentionally separate checks:
 
 | Check | Input | How it runs | Purpose |
 |---|---|---|---|
-| Packaged compact integration | GRCh37 chromosome 1 fixture included with the application | `bff-tools test` runs every stage and compares 1,044 emitted records automatically | Fast bundle and installation check |
-| Full CINECA release gate | GRCh37/hs37d5 chromosome 22 fixture downloaded separately | `bff-tools vcf`, `bff-tools validate`, then `bff-tools compare` | Release-scale parity and performance check |
+| Packaged compact integration | GRCh37 chromosome 1 fixture included with the application | `bfftools test` runs every stage and compares 1,044 emitted records automatically | Fast bundle and installation check |
+| Full CINECA release gate | GRCh37/hs37d5 chromosome 22 fixture downloaded separately | `bfftools vcf`, `bfftools validate`, then `bfftools compare` | Release-scale parity and performance check |
 
-Both checks require the external annotation bundle. Only the compact fixture and its expected output are packaged with the application. `bff-tools test` never selects or downloads the full chromosome 22 data.
+Both checks require the external annotation bundle. Only the compact fixture and its expected output are packaged with the application. `bfftools test` never selects or downloads the full chromosome 22 data.
 
 Normal CI also compares the Python converter with the versioned, fully annotated compact 1000 Genomes reference output without running the external annotation tools.
 
@@ -98,24 +102,25 @@ Maintainers can download the release-scale files from the public Google Drive fo
 - `chr22.Test.1000G.phase3.joint.vcf.gz.tbi`: tabix index;
 - `genomicVariationsVcf.json.gz`: versioned BFF reference output.
 
-These are developer and release-validation assets. They are not included in the repository or annotation bundle archive, and `bff-tools install-resources` does not download them.
+These are developer and release-validation assets. They are not included in the repository or annotation bundle archive, and `bfftools install-resources` does not download them.
 
-From a source checkout, run the release gate as follows. `FIXTURE` must be the directory containing all three downloaded files; choose a new `OUTPUT` directory for each run:
+The historical reference uses LegacyVariation, as does the comparison in `bfftools test`. Use `--variation-format legacy` for parity. For a new VRS run, omit that option and `--schema-version 2.0.0` and do not compare against the historical file. Set `FIXTURE` to the directory containing all three downloaded files and choose a new `OUTPUT` directory for each run:
 
 :::warning[Do not use plain `diff`]
-Do not compare the `.json.gz` files with `diff` or compare their SHA-256 checksums as the parity test. Compression metadata, JSON key order, run-specific provenance, and two order-insensitive arrays can differ even when the BFF records are equivalent. Use `bff-tools compare`, which performs a streamed semantic comparison and reports the first record and JSON path that differ.
+Do not compare the `.json.gz` files with `diff` or compare their SHA-256 checksums as the parity test. Compression metadata, JSON key order, run-specific provenance, and two order-insensitive arrays can differ even when the BFF records are equivalent. Use `bfftools compare`, which performs a streamed semantic comparison and reports the first record and JSON path that differ.
 :::
 
 ```bash
-cd /path/to/beacon2-cbi-tools
+cd /path/to/bfftools
 
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
 FIXTURE=/absolute/path/to/CINECA_synthetic_cohort_EUROPE_UK1/vcf
 OUTPUT=/absolute/path/to/cineca-chr22-acceptance
 
-bff-tools vcf \
+bfftools vcf \
   --input "$FIXTURE/chr22.Test.1000G.phase3.joint.vcf.gz" \
   --genome hs37 \
+  --variation-format legacy \
   --dataset-id CINECA_synthetic_cohort_EUROPE_UK1 \
   --annotate \
   --no-browser \
@@ -123,18 +128,49 @@ bff-tools vcf \
   --verbose \
   --project-dir "$OUTPUT"
 
-bff-tools validate \
+bfftools validate \
   --input "$OUTPUT/vcf/genomicVariationsVcf.json.gz" \
+  --schema-version 2.0.0 \
   --gv-vcf
 
-bff-tools compare \
+bfftools compare \
   --expected "$FIXTURE/genomicVariationsVcf.json.gz" \
   --actual "$OUTPUT/vcf/genomicVariationsVcf.json.gz"
 ```
 
-The first command uses Beacon v2 CBI Tools for normalization, SnpEff, dbNSFP, ClinVar, COSMIC, and VCF-to-BFF conversion. The second validates every generated record against the packaged schema. The final helper compares every expected and observed BFF record while keeping memory bounded to one record from each file. Success ends with `Semantic parity passed for 1109368 record(s)`.
+The first command uses BFFtools for normalization, SnpEff, dbNSFP, ClinVar, COSMIC, and VCF-to-BFF conversion. The second validates every generated record against the packaged schema. The final helper compares every expected and observed BFF record while keeping memory bounded to one record from each file. Success ends with `Semantic parity passed for 1109368 record(s)`.
 
-This explicit sequence prevents the costly release-scale run from being triggered accidentally by `bff-tools test`. Use the annotation-bundle revision associated with the reference output; database-version changes can legitimately alter annotations and must be assessed before replacing that output.
+This explicit sequence prevents the costly release-scale run from being triggered accidentally by `bfftools test`. Use the annotation-bundle revision associated with the reference output; database-version changes can legitimately alter annotations and must be assessed before replacing that output.
+
+### Developer Note: VRS Conversion
+
+We chose a single pass: build simple SNV alleles directly
+and use [VRS-Python](https://github.com/ga4gh/vrs-python) to normalize the other
+alleles against the indexed FASTA. The prototype timings below exclude FASTA indexing and refget accession calculation.
+
+We sampled 30,000 annotated CINECA chr22 records across six regions.
+All three approaches produced identical BFF records after skipping 21 symbolic
+alleles. Times are medians of three conversion runs with `ga4gh.vrs` 2.4.0a6,
+excluding annotation and identifier generation.
+
+| Approach | Elapsed time |
+|---|---:|
+| Normalize every allele with VRS-Python | 3.60 s |
+| Single pass with direct SNV mapping | 2.81 s |
+| Normalize in a second process and merge by original VCF allele | 2.72 s |
+
+The merge saved 0.09 s over the single pass on this sample. It required a
+second VCF reader and matching by assembly, contig, position, REF and ALT
+because either reader can skip records. Row numbers alone are unreliable.
+
+We also tested [VRS-Python PR #690](https://github.com/ga4gh/vrs-python/pull/690)
+at [`83550c8`](https://github.com/ga4gh/vrs-python/commit/83550c8bb5b283686caa63bb72bf14036caf6573).
+It corrected the repeat unit for 34 insertions under VRS 2.1, changing only
+those 34 allele IDs. Both versions passed schema validation. Until a release
+includes the fix, BFFtools reduces the repeat unit for reference-derived
+insertions to its shortest period after normalization. The resulting 29,979
+alleles matched the patched implementation. Recheck these cases before
+removing the correction or upgrading the dependency.
 
 ## Release Checklist
 

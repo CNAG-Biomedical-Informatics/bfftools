@@ -54,8 +54,8 @@ def write_browser_readme(
 ) -> None:
     warning_note = f"\nWARNING\n-------\n{warning}\n" if warning else ""
     path.write_text(
-        "BFF TOOLS BROWSER\n"
-        "=================\n\n"
+        "BFFtools Browser\n"
+        "================\n\n"
         f"Report: {report_name}\n"
         f"Panel-matched variants: {variants}\n"
         f"Gene panels with hits: {panels}\n\n"
@@ -168,6 +168,8 @@ class PipelineRunner:
             f"VCF2BFF={shell_value(self.config['vcf2bff'])}",
             f"THREADS={shell_value(self.param['threads'])}",
             f"GENOME={shell_value(genome)}",
+            f"ASSEMBLY={shell_value(self.param['genome'])}",
+            f"VARIATION_FORMAT={shell_value(self.param.get('variation_format', 'vrs'))}",
             f"DATASETID={shell_value(self.param['datasetid'])}",
             f"PROJECTDIR={shell_value(self.param['projectdir'])}",
             f"PROGRESS_EVERY={shell_value(self.param.get('progress_every', 10_000))}",
@@ -191,6 +193,8 @@ class PipelineRunner:
                 self.config["dbnsfpset"],
                 self.config[self.param["genome"] + "dbnsfp"],
             )
+        else:
+            replacements.append(f"REF={shell_value(self.param.get('reference') or '')}")
         content = content.replace("#____WRAPPER_VARIABLES____#", "\n".join(replacements))
         content = content.replace("#____WRAPPER_FIELDS____#", fields)
         script_path = target_dir / template.name
@@ -222,12 +226,12 @@ class PipelineRunner:
         except BrowserError as exc:
             log_path.write_text(str(exc) + "\n", encoding="utf-8")
             raise ExecutionError(
-                f"Failed to generate BFF Tools Browser report\nPlease check this file:\n{log_path}\n"
+                f"Failed to generate BFFtools Browser report\nPlease check this file:\n{log_path}\n"
             ) from exc
         warning = summary.get("warning")
         warning_line = f"Warning: {warning}\n" if warning else ""
         log_path.write_text(
-            "Generated standalone BFF Tools Browser report\n"
+            "Generated standalone BFFtools Browser report\n"
             f"Output: {output_path}\n"
             f"Selected variants: {summary['variants']}\n"
             f"Panels with hits: {summary['panels']}\n"

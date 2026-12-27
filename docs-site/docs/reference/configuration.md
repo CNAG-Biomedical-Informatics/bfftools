@@ -39,6 +39,8 @@ progress_every: 10000
 | `annotate` | `true` | Annotate raw input; set false only for a compatibly annotated VCF |
 | `bff2html` | `false` | Generate the standalone HTML report |
 | `jsonl` | `false` | Write `genomicVariationsVcf.jsonl.gz` for streaming imports instead of a JSON array |
+| `variation_format` | `vrs` | Set to `legacy` for consumers that expect LegacyVariation |
+| `reference` | unset | Indexed FASTA for VRS normalization when `annotate: false`. Annotation uses the configured genome FASTA instead |
 | `progress_every` | `10000` | With verbose output, report VCF progress every N records |
 | `center` | `CNAG` | Provenance metadata |
 | `organism` | `Homo sapiens` | Organism metadata |
@@ -52,7 +54,7 @@ For the maintained bundle, select its root and use the packaged layout:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools vcf -i cohort.vcf.gz --genome hg38
+bfftools vcf -i cohort.vcf.gz --genome hg38
 ```
 
 A pre-annotated VCF can bypass external annotation data with `--no-annotate` when it already contains a compatible SnpEff `ANN` header.
@@ -60,7 +62,7 @@ A pre-annotated VCF can bypass external annotation data with `--no-annotate` whe
 The packaged configuration is equivalent to the repository [`bin/config.yaml`](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/blob/main/bin/config.yaml). A custom layout can override it:
 
 ```yaml
-base: /data/beacon2-cbi-tools
+base: /data/bfftools
 
 javabin: /usr/bin/java
 bcftools: "{base}/soft/NGSutils/bcftools-1.21-103_{arch}/bcftools"
@@ -83,8 +85,8 @@ Start from that file rather than retyping paths. `{base}` and `{arch}` placehold
 Pass a custom file with `--config`. For a stable workstation or HPC installation, select a shared custom layout once instead:
 
 ```bash
-export BFF_TOOLS_CONFIG=/shared/beacon2-cbi-tools/config.yaml
-bff-tools vcf -i cohort.vcf.gz --genome hg38
+export BFF_TOOLS_CONFIG=/shared/bfftools/config.yaml
+bfftools vcf -i cohort.vcf.gz --genome hg38
 ```
 
 Layout precedence is explicit `--config`, then `BFF_TOOLS_CONFIG`, then `bin/config.yaml` in a source checkout or the packaged default in an installed wheel. Independently, `BFF_TOOLS_DATA` overrides the selected layout's `base` value.

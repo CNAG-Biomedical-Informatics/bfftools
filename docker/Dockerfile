@@ -5,7 +5,7 @@ ARG VCS_REF=unknown
 
 LABEL org.opencontainers.image.authors="Manuel Rueda <manuel.rueda@cnag.eu>" \
       org.opencontainers.image.source="https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools" \
-      org.opencontainers.image.title="Beacon v2 CBI Tools" \
+      org.opencontainers.image.title="BFFtools" \
       org.opencontainers.image.version="${BFF_TOOLS_VERSION}" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.licenses="GPL-3.0-or-later"
@@ -21,13 +21,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /opt/beacon2-cbi-tools
+WORKDIR /opt/bfftools
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN python3 -m pip install --break-system-packages --no-cache-dir .
 
 WORKDIR /work
-ENTRYPOINT ["bff-tools"]
+ENTRYPOINT ["bfftools"]
 CMD ["--help"]
 
 

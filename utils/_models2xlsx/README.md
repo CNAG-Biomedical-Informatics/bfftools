@@ -1,7 +1,7 @@
 # Beacon v2 models to XLSX
 
 This repository-only developer utility regenerates the metadata workbook from
-the seven dereferenced Beacon v2 schemas shipped with Beacon v2 CBI Tools. It is
+the seven dereferenced Beacon v2 schemas shipped with BFFtools. It is
 not installed by the Python wheel or copied into the container images.
 
 Run it from any directory after installing the project dependencies:

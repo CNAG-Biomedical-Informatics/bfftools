@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: Practical answers for installing bff-tools, correcting Beacon metadata, annotating VCFs, and reviewing BFF output.
+description: Practical answers for installing bfftools, correcting Beacon metadata, annotating VCFs, and reviewing BFF output.
 ---
 
 <div className="faqLead">
@@ -11,14 +11,14 @@ description: Practical answers for installing bff-tools, correcting Beacon metad
 
 | Starting data | Command | Result |
 |---|---|---|
-| XLSX metadata | `bff-tools validate -i metadata.xlsx -o bff` | Validated BFF JSON collections |
-| Existing BFF JSON | `bff-tools validate -i individuals.json biosamples.json` | Validation report only |
-| Raw VCF or VCF.gz | `bff-tools vcf -i input.vcf.gz` | Annotated BFF genomic variations |
-| VCF with compatible SnpEff ANN data | `bff-tools vcf -i input.vcf.gz --no-annotate` | BFF genomic variations |
-| SNP-array TSV/TXT | `bff-tools tsv -i input.txt.gz` | BFF genomic variations |
-| Generated genomic BFF | `bff-tools validate -i genomicVariationsVcf.json.gz --gv-vcf` | Validation report only |
-| External annotation bundle | `bff-tools install-resources` | Verified local resources |
-| Installation or resource diagnosis | `bff-tools doctor --genome NAME` | Capability report and actionable fixes |
+| XLSX metadata | `bfftools validate -i metadata.xlsx -o bff` | Validated BFF JSON collections |
+| Existing BFF JSON | `bfftools validate -i individuals.json biosamples.json` | Validation report only |
+| Raw VCF or VCF.gz | `bfftools vcf -i input.vcf.gz` | Annotated BFF genomic variations |
+| VCF with compatible SnpEff ANN data | `bfftools vcf -i input.vcf.gz --no-annotate` | BFF genomic variations |
+| SNP-array TSV/TXT | `bfftools tsv -i input.txt.gz` | BFF genomic variations |
+| Generated genomic BFF | `bfftools validate -i genomicVariationsVcf.json.gz --gv-vcf` | Validation report only |
+| External annotation bundle | `bfftools install-resources` | Verified local resources |
+| Installation or resource diagnosis | `bfftools doctor --genome NAME` | Capability report and actionable fixes |
 
 ## Installation and Annotation
 
@@ -27,7 +27,7 @@ description: Practical answers for installing bff-tools, correcting Beacon metad
 <details>
 <summary>How do I check an installation before running data?</summary>
 
-Run `bff-tools doctor`. It checks packaged assets, schemas, required shell tools, and the selected annotation profile without creating output. `CORE READY (annotation not configured)` is successful when no external bundle has been selected. After setting `BFF_TOOLS_DATA`, run `bff-tools doctor --genome hg19`, `hg38`, or `hs37`; an explicitly configured missing or incomplete resource exits nonzero and names the path to correct.
+Run `bfftools doctor`. It checks packaged assets, schemas, required shell tools, and the selected annotation profile without creating output. `CORE READY (annotation not configured)` is successful when no external bundle has been selected. After setting `BFF_TOOLS_DATA`, run `bfftools doctor --genome hg19`, `hg38`, or `hs37`; an explicitly configured missing or incomplete resource exits nonzero and names the path to correct.
 
 </details>
 
@@ -38,14 +38,14 @@ For a raw VCF or SNP-array file, **yes**. The converter requires SnpEff `ANN` da
 
 Use `--no-annotate` only when a VCF already has a compatible SnpEff `ANN` header and per-record annotations. If the header is absent, conversion stops with an actionable error instead of writing an empty BFF collection.
 
-Metadata workbook conversion and JSON validation do not need the bundle. Install it for annotation with `bff-tools install-resources`; see [Annotation Data](../getting-started/annotation-data) for storage and configuration instructions.
+Metadata workbook conversion and JSON validation do not need the bundle. Install it for annotation with `bfftools install-resources`; see [Annotation Data](../getting-started/annotation-data) for storage and configuration instructions.
 
 </details>
 
 <details>
 <summary>Why does SnpEff report a missing database?</summary>
 
-A current `bff-tools` run does not allow SnpEff to download databases. A missing-genome or missing-database error means SnpEff cannot find the selected local database directory.
+A current `bfftools` run does not allow SnpEff to download databases. A missing-genome or missing-database error means SnpEff cannot find the selected local database directory.
 
 Confirm that `BFF_TOOLS_DATA` names the extracted bundle root as seen by the process or **inside** Docker or Apptainer. The expected standard directory is:
 
@@ -55,7 +55,7 @@ For example:
 /beacon2-cbi-tools-data/databases/snpeff/v5.0
 ```
 
-`bff-tools` passes this directory to SnpEff through `-dataDir` and uses `-nodownload`; do not edit the packaged application or `snpEff.config`.
+`bfftools` passes this directory to SnpEff through `-dataDir` and uses `-nodownload`; do not edit the packaged application or `snpEff.config`.
 
 </details>
 
@@ -91,7 +91,7 @@ MongoDB is an optional downstream destination. Install its clients separately an
 <details>
 <summary>What should I check first when VCF conversion fails?</summary>
 
-Read the log path printed by `bff-tools`, then check these in order:
+Read the log path printed by `bfftools`, then check these in order:
 
 1. The selected assembly matches the VCF coordinates.
 2. VCF contig names match the configured FASTA and annotation resources.
@@ -131,7 +131,7 @@ The CLI does not rename contigs or lift coordinates. `hg19` and `hs37` are not i
 
 Yes. The repository includes a compact [GRCh38 / hg38 worked example](../examples/hg38) derived from 1000 Genomes chromosome 22, including the commands used to recreate and beaconize it. Compact [GRCh37 / hs37 fixtures](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/tree/main/src/bff_tools/integration_assets) provide converter regression inputs and expected outputs. The [CINECA synthetic cohort](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/tree/main/CINECA_synthetic_cohort_EUROPE_UK1) provides a populated metadata example; its full GRCh37/hs37d5 chromosome 22 release fixture is [downloaded separately](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM).
 
-The compact files are suitable for learning and CI. `bff-tools test` uses the packaged chromosome 1 fixture; it does not run chromosome 22. The complete CINECA chr22 VCF used for release acceptance is intentionally kept outside Git and is processed separately with the application's normal VCF and validation commands.
+The compact files are suitable for learning and CI. `bfftools test` uses the packaged chromosome 1 fixture; it does not run chromosome 22. The complete CINECA chr22 VCF used for release acceptance is intentionally kept outside Git and is processed separately with the application's normal VCF and validation commands.
 
 </details>
 
@@ -176,10 +176,10 @@ This expands reference blocks and can emit non-variant sites, so filter and insp
 <details>
 <summary>Can I use SNP-array data such as 23andMe exports?</summary>
 
-Yes. Use `bff-tools tsv` for the supported TSV/TXT layout:
+Yes. Use `bfftools tsv` for the supported TSV/TXT layout:
 
 ```bash
-bff-tools tsv -i genotypes.txt.gz \
+bfftools tsv -i genotypes.txt.gz \
   --sample-id sample-1 --genome hg19
 ```
 
@@ -200,7 +200,7 @@ The generated BFF uses **0-start, half-open** intervals. VCF `POS` is 1-based; t
 Yes, when they follow the SnpEff ANN structure expected by the converter and are already normalized to **one ALT allele per record (biallelic records)**. Run with `--no-annotate` to preserve the input and skip normalization and re-annotation:
 
 ```bash
-bff-tools vcf -i cohort.annotated.vcf.gz \
+bfftools vcf -i cohort.annotated.vcf.gz \
   --genome hg38 --dataset-id cohort-1 --no-annotate
 ```
 
@@ -224,7 +224,7 @@ Support is limited. The production mapping is designed for SNVs and nucleotide i
 <details>
 <summary>Is XLSX the only metadata input?</summary>
 
-No. `bff-tools validate` accepts existing BFF JSON collections directly. The workbook is provided because it makes mapping nested Beacon entities approachable and produces deterministic JSON.
+No. `bfftools validate` accepts existing BFF JSON collections directly. The workbook is provided because it makes mapping nested Beacon entities approachable and produces deterministic JSON.
 
 For a regular Excel table, export the relevant worksheet as CSV and use [Convert-Pheno](https://github.com/CNAG-Biomedical-Informatics/convert-pheno) to map its columns to BFF. Convert-Pheno also supports REDCap, OMOP CDM, Phenopackets v2, FHIR, CDISC, and other clinical formats. Validate the resulting BFF JSON here.
 
@@ -332,7 +332,7 @@ Measured separately, conversion of the already annotated VCF took 1 minute 47 se
 <details>
 <summary>Where is the standalone HTML report?</summary>
 
-Pass `--browser` or set `bff2html: true`. The generated HTML is under `<project>/browser/` and opens directly without a local server. The **BFF Tools Browser** provides search, sorting, column controls, gene panels, database links, and pagination. The `biosamples` column is hidden by default.
+Pass `--browser` or set `bff2html: true`. The generated HTML is under `<project>/browser/` and opens directly without a local server. The **BFFtools Browser** provides search, sorting, column controls, gene panels, database links, and pagination. The `biosamples` column is hidden by default.
 
 Input is streamed, so chromosome size does not determine generator memory. Browser memory still scales with the panel-matched variants embedded in the standalone report. A runtime warning is emitted at 50,000 retained rows or 100 MiB of embedded row data; use narrower panels or disable `bff2html` for very large reports.
 
@@ -347,7 +347,7 @@ Input is streamed, so chromosome size does not determine generator memory. Brows
 <details>
 <summary>How do I load BFF files into MongoDB now?</summary>
 
-MongoDB loading is no longer built into `bff-tools`. Install MongoDB Database Tools and `mongosh` separately, create the recommended indexes, and stream the generated JSON arrays through `mongoimport` as documented in [MongoDB Import](../reference/mongodb).
+MongoDB loading is no longer built into `bfftools`. Install MongoDB Database Tools and `mongosh` separately, create the recommended indexes, and stream the generated JSON arrays through `mongoimport` as documented in [MongoDB Import](../reference/mongodb).
 
 The documented imports use stable upsert fields, so rerunning the same data is idempotent. Index creation with the same specification is also idempotent. Imports do not remove records absent from a newer file.
 
@@ -368,7 +368,7 @@ Confirm each implementation's current storage and ingestion requirements before 
 <details>
 <summary>Where did bff-browser, bff-portal, and bff-queue go?</summary>
 
-The useful static-browser workflow is integrated into `bff-tools vcf --browser` and produces a standalone report. The older Flask `bff-browser`, MongoDB-backed `bff-portal`, and workstation `bff-queue` were retired so the project can focus on data beaconization. Use an HPC scheduler or an external workflow manager for job orchestration.
+The useful static-browser workflow is integrated into `bfftools vcf --browser` and produces a standalone report. The older Flask `bff-browser`, MongoDB-backed `bff-portal`, and workstation `bff-queue` were retired so the project can focus on data beaconization. Use an HPC scheduler or an external workflow manager for job orchestration.
 
 </details>
 
@@ -387,7 +387,7 @@ The populated metadata workbook is included in the repository. The full syntheti
 </details>
 
 <details>
-<summary>Does bff-tools upload personal or genomic data?</summary>
+<summary>Does bfftools upload personal or genomic data?</summary>
 
 No input data is sent to an application service. Conversion and validation run locally. Downloading the annotation bundle and container images contacts their hosting services, and downstream storage is your responsibility. Review BFF output, browser reports, logs, mounted paths, backups, and access controls before handling sensitive data.
 

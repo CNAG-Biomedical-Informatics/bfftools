@@ -70,12 +70,12 @@ class OutputTests(unittest.TestCase):
                     "pipeline": {"vcf2bff": 1},
                 },
                 version="2.0.13-dev",
-                executable=Path("/tmp/bff-tools"),
+                executable=Path("/tmp/bfftools"),
                 no_color=True,
                 no_emoji=True,
             )
         rendered = stream.getvalue()
-        self.assertIn("BFF-Tools 2.0.13-dev", rendered)
+        self.assertIn("BFFtools 2.0.13-dev", rendered)
         self.assertIn("--debug", rendered)
         self.assertIn("<redacted>@host:27017", rendered)
         self.assertNotIn("secret", rendered)
@@ -90,7 +90,7 @@ class OutputTests(unittest.TestCase):
                 config={},
                 param={"projectdir": "job", "sampleid": "sample_1", "pipeline": {}},
                 version="2.0.13-dev",
-                executable=Path("/tmp/bff-tools"),
+                executable=Path("/tmp/bfftools"),
                 no_color=True,
                 no_emoji=True,
             )

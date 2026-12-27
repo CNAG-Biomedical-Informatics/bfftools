@@ -33,17 +33,17 @@ def _write_readme(result: DemoResult) -> None:
         else "- Browser generation was disabled for this run.\n"
     )
     (result.output_dir / "README.txt").write_text(
-        "BFF Tools demo\n"
-        "==============\n\n"
+        "BFFtools demo\n"
+        "=============\n\n"
         "This directory was generated from the fully annotated VCF fixture "
-        "packaged with Beacon v2 CBI Tools. No external annotation databases "
+        "packaged with BFFtools. No external annotation databases "
         "were used during this demo run.\n\n"
         "Outputs\n"
         "-------\n"
         f"- vcf/{result.bff_path.name}: {result.records} Beacon Friendly Format records\n"
         f"{browser_line}\n"
         "Open the HTML file directly in a modern browser. For raw VCF input, "
-        "install the external annotation bundle and use `bff-tools vcf`.\n",
+        "install the external annotation bundle and use `bfftools vcf`.\n",
         encoding="utf-8",
     )
 

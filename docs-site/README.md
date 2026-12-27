@@ -1,6 +1,4 @@
-# Docs Site
-
-This directory contains the Docusaurus documentation site for `beacon2-cbi-tools`.
+# BFFtools Documentation
 
 ## Run locally
 
@@ -11,6 +9,8 @@ cd docs-site
 npm ci
 npm start
 ```
+
+The local site uses `/bfftools/`. GitHub Actions builds use the repository name for the Pages path.
 
 Create a production build:
 

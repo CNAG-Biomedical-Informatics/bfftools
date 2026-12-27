@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "v2.3.0",
+  "dereferenced": true,
+  "origin": {
+    "description": "GA4GH Beacon v2.3.0, models/json/beacon-v2-default-model",
+    "repositoryRevision": "907d43a3601cfa4dcabf2f9bb226fc5b63854c9b",
+    "sources": {
+      "beacon": "https://codeload.github.com/ga4gh/beacon/tar.gz/907d43a3601cfa4dcabf2f9bb226fc5b63854c9b",
+      "vrs1": "https://codeload.github.com/ga4gh/vrs/tar.gz/01b12e9440edd172762dd7d540f28e0a2f836a4e",
+      "vrs": "https://codeload.github.com/ga4gh/vrs/tar.gz/16f261c1c990521fe26b9f5dd607d738d834b485",
+      "gkm-core": "https://codeload.github.com/ga4gh/gkm-core/tar.gz/b5513320c2c67190f70b99695f21fb7269b0cf96"
+    },
+    "normalization": [
+      "Resolved relative and main URLs against the pinned Beacon tag.",
+      "Inlined references, removing embedded schema IDs and unused definitions.",
+      "Removed non-boolean deprecated annotations from VRS 1.3.",
+      "Retained only #/$defs/Extension for recursive GKM extensions in genomicVariations."
+    ]
+  },
+  "collections": {
+    "analyses": {
+      "path": "analyses/defaultSchema.json",
+      "sha256": "68aebaeaf129398e61628b019bb5770d3bb44c9fc272787af5a6192da20f745c"
+    },
+    "biosamples": {
+      "path": "biosamples/defaultSchema.json",
+      "sha256": "4fab8a904eca98c90cef7453ba891c363ddad72767c9a463e9db9bf6e1faa44e"
+    },
+    "cohorts": {
+      "path": "cohorts/defaultSchema.json",
+      "sha256": "e7a2ccddd33f82d4639548089750c2064c1be5b74b2a5b0ac093ac2ad187a4a5"
+    },
+    "datasets": {
+      "path": "datasets/defaultSchema.json",
+      "sha256": "fbd5e04f292e587ae337978fb924f3ba622e536de9294ea77387106daf019708"
+    },
+    "genomicVariations": {
+      "path": "genomicVariations/defaultSchema.json",
+      "sha256": "3bb0c7d6e7c9c6c360fc0069fc86244eb9d99940de71637a284df8597a6e6b9e"
+    },
+    "individuals": {
+      "path": "individuals/defaultSchema.json",
+      "sha256": "49a2594b282dda5aba8bad8da4f980c539120d7860bd5a7801707ca60a24eb53"
+    },
+    "runs": {
+      "path": "runs/defaultSchema.json",
+      "sha256": "ad67d7d9f45efc3b89a57ae32c5bf628b6bf50a664143d826d46bac301023828"
+    }
+  }
+}

@@ -31,21 +31,25 @@ const guideLinks = [
 ];
 
 export default function Home() {
+  const logo = useBaseUrl('/img/logo.png');
   const browserVisual = useBaseUrl('/img/bff-variant-detail-inspector.png');
 
   return (
-    <Layout
-      title="Beacon v2 CBI Tools"
-      description="Validate and convert metadata and genomic files to Beacon v2 Beacon Friendly Format">
+    <Layout description="Convert metadata and genomic files to Beacon Friendly Format (BFF) and validate them against Beacon v2 schemas.">
       <main className={styles.page}>
         <section className={styles.hero}>
           <div className={styles.heroInner}>
             <div className={styles.copy}>
-              <p className={styles.kicker}>CNAG Biomedical Informatics</p>
-              <h1>Beacon v2 CBI Tools</h1>
+              <div className={styles.brand}>
+                <img className="bff-logo" src={logo} alt="" width="44" height="84" />
+                <div>
+                  <p className={styles.kicker}>CNAG Biomedical Informatics</p>
+                  <h1>BFFtools</h1>
+                </div>
+              </div>
               <p className={styles.value}>Turn metadata and genomic files into Beacon Friendly Format.</p>
               <p className={styles.lede}>
-                Use the <code>bff-tools</code> CLI to validate Beacon metadata,
+                Use the <code>bfftools</code> CLI to validate Beacon v2 metadata,
                 annotate and convert VCF or SNP-array input, and inspect portable
                 BFF collections before connecting them to a Beacon implementation.
               </p>
@@ -83,7 +87,7 @@ export default function Home() {
             <img
               className={styles.outputImage}
               src={browserVisual}
-              alt="BFF Tools Browser showing an annotated CINECA variant with colored clinical, molecular-effect, type, and filter labels"
+              alt="BFFtools Browser showing an annotated CINECA variant with colored clinical, molecular-effect, type, and filter labels"
             />
             <div className={styles.mobileFlow}>
               <div><span>Input</span><strong>XLSX, JSON, VCF, or SNP-array data</strong></div>

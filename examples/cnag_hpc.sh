@@ -1,6 +1,6 @@
 #!/bin/bash
 
-#SBATCH --job-name=beacon2-cbi-tools
+#SBATCH --job-name=bfftools
 #SBATCH -q short
 #SBATCH -D /software/biomed/test
 #SBATCH -e /software/biomed/test/slurm-%N.%j.err
@@ -23,11 +23,11 @@ module load BCFtools/1.17-GCC-12.2.0
 export PYTHONPATH="/software/biomed/cbi_py3/lib/python3.10/site-packages:${PYTHONPATH}"
 
 # Variable definition
-BFFTOOLS_DIR="/software/biomed/beacon2-cbi-tools"
-BFFTOOLS="$BFFTOOLS_DIR/bin/bff-tools"
+BFFTOOLS_DIR="/software/biomed/bfftools"
+BFFTOOLS="$BFFTOOLS_DIR/bin/bfftools"
 export BFF_TOOLS_DATA="/software/biomed/beacon2-cbi-tools-data"
 
 # Job execution
 "$BFFTOOLS" test \
     --threads 1 \
-    --output-dir "bff-tools-integration-${SLURM_JOB_ID}"
+    --output-dir "bfftools-integration-${SLURM_JOB_ID}"

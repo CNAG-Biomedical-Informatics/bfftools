@@ -32,6 +32,12 @@
   max-width: 660px;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .copy h1 {
   margin: 0;
   color: var(--home-ink);
@@ -51,6 +57,7 @@
 .value {
   max-width: 620px;
   margin: 1rem 0 0;
+  text-wrap: balance;
   color: #294b59;
   font-size: 1.38rem;
   font-weight: 720;
@@ -304,6 +311,15 @@
 
   .heroInner {
     gap: 2rem;
+  }
+
+  .brand {
+    gap: 0.75rem;
+  }
+
+  .brand img {
+    width: 34px;
+    height: 66px;
   }
 
   .copy h1 {

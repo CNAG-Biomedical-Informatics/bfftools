@@ -87,7 +87,7 @@ def _print_mapping(title: str, data: Mapping[str, Any], color: str, *, use_color
 
 def print_run_summary(*, arg: Mapping[str, Any], config: Mapping[str, Any], param: Mapping[str, Any], version: str, executable: Path, no_color: bool = False, no_emoji: bool = False) -> None:
     use_color = console.colors_enabled(no_color=no_color)
-    _section(f"BFF-Tools {version}", CYAN, use_color=use_color)
+    _section(f"BFFtools {version}", CYAN, use_color=use_color)
     _row("Executable", short_path(executable), use_color=use_color)
     _row("Mode", arg.get("mode"), use_color=use_color)
     _row("Input", short_path(arg.get("inputfile")), use_color=use_color)
@@ -129,7 +129,7 @@ def print_run_summary(*, arg: Mapping[str, Any], config: Mapping[str, Any], para
 
 def print_start_banner(*, no_color: bool = False, no_emoji: bool = False) -> None:
     use_color = console.colors_enabled(no_color=no_color)
-    _section("Starting BFF-Tools", CYAN, use_color=use_color)
+    _section("Starting BFFtools", CYAN, use_color=use_color)
     print(_colorize("  Pipeline execution begins now", WHITE, use_color=use_color))
     print()
 
@@ -147,7 +147,7 @@ def print_pipeline_status(pipeline: str, *, no_color: bool = False, no_emoji: bo
 
 def print_finish_banner(*, runtime: float, goodbye: str, no_color: bool = False, no_emoji: bool = False) -> None:
     use_color = console.colors_enabled(no_color=no_color)
-    _section("BFF-Tools Finished", GREEN, use_color=use_color)
+    _section("BFFtools Finished", GREEN, use_color=use_color)
     _row("Status", "OK", use_color=use_color)
     _row("Runtime", format_duration(runtime), use_color=use_color)
     print()

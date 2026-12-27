@@ -70,7 +70,7 @@ def _check_files(label: str, paths: tuple[Path, ...]) -> DoctorCheck:
             "FAIL",
             label,
             "missing " + ", ".join(missing),
-            fix="Reinstall beacon2-cbi-tools from the selected distribution.",
+            fix="Reinstall bfftools from the selected distribution.",
         )
     return DoctorCheck("PASS", label, f"{len(paths)} required file(s) available")
 
@@ -124,7 +124,7 @@ def _schema_check() -> DoctorCheck:
             "FAIL",
             "Beacon schemas",
             str(exc),
-            fix="Reinstall beacon2-cbi-tools or select a valid packaged schema snapshot.",
+            fix="Reinstall bfftools or select a valid packaged schema snapshot.",
         )
     return DoctorCheck(
         "PASS",
@@ -280,7 +280,7 @@ def _annotation_checks(
                 required=False,
                 fix=(
                     f"Set {DATA_ROOT_ENV} to an installed bundle or run "
-                    "bff-tools install-resources."
+                    "bfftools install-resources."
                 ),
             )
             resources.append(
@@ -300,7 +300,7 @@ def _annotation_checks(
                 required=status == "FAIL",
                 fix=(
                     f"Set {DATA_ROOT_ENV} to an installed bundle or run "
-                    "bff-tools install-resources."
+                    "bfftools install-resources."
                 ),
             )
         resources[-1] = DoctorCheck(
@@ -442,7 +442,7 @@ def run_doctor(
     capabilities.append(integration)
 
     console.section(
-        f"Beacon v2 CBI Tools {VERSION} doctor",
+        f"BFFtools {VERSION} doctor",
         console.CYAN,
         no_color=no_color,
     )

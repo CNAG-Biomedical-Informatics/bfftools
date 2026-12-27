@@ -11,7 +11,7 @@ The repository includes `test_1000G_hg38.vcf.gz`, a compact, multisample 1000 Ge
 Prepare the external annotation data and update `../bin/config.yaml`, then run from `examples/`:
 
 ```bash
-../bin/bff-tools vcf \
+../bin/bfftools vcf \
   -i test_1000G_hg38.vcf.gz \
   -p param_hg38.yaml \
   -c ../bin/config.yaml \
@@ -29,10 +29,10 @@ example-hg38/vcf/genomicVariationsVcf.json.gz
 Validate it and optionally generate the standalone report:
 
 ```bash
-../bin/bff-tools validate \
+../bin/bfftools validate \
   -i example-hg38/vcf/genomicVariationsVcf.json.gz --gv-vcf
 
-../bin/bff-tools vcf \
+../bin/bfftools vcf \
   -i test_1000G_hg38.vcf.gz \
   -p param_hg38.yaml \
   -c ../bin/config.yaml \
@@ -77,7 +77,7 @@ This is a contig-name normalization within the same GRCh38 coordinate system. It
 To skip re-annotation, the VCF must already contain a compatible SnpEff `ANN` header and annotations:
 
 ```bash
-../bin/bff-tools vcf \
+../bin/bfftools vcf \
   -i cohort.hg38.annotated.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \

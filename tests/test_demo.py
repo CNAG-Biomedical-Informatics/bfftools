@@ -34,6 +34,7 @@ class DemoTests(unittest.TestCase):
             with gzip.open(result.bff_path, "rt", encoding="utf-8") as handle:
                 records = json.load(handle)
             self.assertEqual(len(records), 1044)
+            self.assertTrue(all(record["variation"]["type"] == "Allele" for record in records))
 
             with self.assertRaisesRegex(DemoError, "already exists"):
                 run_demo(output)

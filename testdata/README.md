@@ -1,6 +1,6 @@
 # Test Data and Reproducible Examples
 
-This directory contains compact inputs and expected outputs for TSV-to-VCF-to-BFF, validator, and browser regression tests. The GRCh37 VCF integration fixture is packaged under `src/bff_tools/integration_assets/` so the installed `bff-tools test` command and repository tests use the same files. The full CINECA chromosome 22 acceptance input remains outside Git.
+This directory contains compact inputs and expected outputs for TSV-to-VCF-to-BFF, validator, and browser regression tests. The GRCh37 VCF integration fixture is packaged under `src/bff_tools/integration_assets/` so the installed `bfftools test` command and repository tests use the same files. The full CINECA chromosome 22 acceptance input remains outside Git.
 
 ## Before Running the Raw Inputs
 
@@ -14,7 +14,7 @@ Run commands from a fresh checkout or choose output paths that do not already ex
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools test
+bfftools test
 ```
 
 Pass `--output-dir local-hs37-test` to retain the generated project for inspection. The command validates the output and compares it semantically with the versioned reference BFF output while ignoring only run-specific provenance and the two legacy hash-order arrays.
@@ -39,13 +39,14 @@ Record a checksum whenever the fixture is regenerated.
 From `testdata/tsv/`:
 
 ```bash
-../../bin/bff-tools tsv \
+../../bin/bfftools tsv \
+  --variation-format legacy \
   -i input.txt.gz \
   -p param.yaml \
   -c ../../bin/config.yaml \
   -o local-tsv-test
 
-bff-tools compare \
+bfftools compare \
   --expected ref_beacon_174721318508733/vcf/genomicVariationsVcf.json.gz \
   --actual local-tsv-test/vcf/genomicVariationsVcf.json.gz
 ```

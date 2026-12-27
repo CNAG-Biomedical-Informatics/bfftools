@@ -1,8 +1,8 @@
 <div align="center">
   <a href="https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools">
-    <img src="https://raw.githubusercontent.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/main/docs-site/static/img/logo.png" width="180" alt="Beacon v2 CBI Tools">
+    <img src="https://raw.githubusercontent.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/main/docs-site/static/img/logo.png" width="180" alt="BFFtools">
   </a>
-  <h1>Beacon v2 CBI Tools</h1>
+  <h1>BFFtools</h1>
 </div>
 
 [![Build and test](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/actions/workflows/build-and-test.yml)
@@ -16,9 +16,9 @@
 [![Historical EGA Docker pulls](https://badgen.net/docker/pulls/beacon2ri/beacon_reference_implementation?icon=docker&label=EGA-RI-historical-pulls)](https://hub.docker.com/r/beacon2ri/beacon_reference_implementation/)
 ![Version](https://img.shields.io/badge/version-2.0.13-blue)
 
-**Beacon v2 CBI Tools** prepares portable [Beacon Friendly Format (BFF)](https://docs.genomebeacons.org/models/) data for Beacon v2. Its command-line interface is called **`bff-tools`**. It validates phenotypic and clinical metadata, converts VCF or SNP-array TSV input into BFF `genomicVariations`, and can generate a standalone browser report.
+**BFFtools** prepares portable [Beacon Friendly Format (BFF)](https://docs.genomebeacons.org/models/) data for Beacon v2. Its command-line interface is called **`bfftools`**. It validates phenotypic and clinical metadata, converts VCF or SNP-array TSV input into BFF `genomicVariations`, and can generate a standalone browser report.
 
-**Beacon v2 CBI Tools** is the actively developed continuation of the original `beacon2-ri-tools` codebase, now developed at [CNAG Biomedical Informatics](https://www.cnag.eu) by its original developer.
+Formerly **Beacon v2 CBI Tools**, BFFtools is actively developed at [CNAG Biomedical Informatics](https://www.cnag.eu) by the original developer of `beacon2-ri-tools`.
 
 The two historical image badges preserve the download record of earlier distributions; those images are deprecated for new installations.
 
@@ -26,22 +26,30 @@ The two historical image badges preserve the download record of earlier distribu
 
 ## Install
 
+From this checkout, install BFFtools in a fresh virtual environment. Both `bfftools` and `bff-tools` run the same CLI.
+
 ```bash
-python3 -m pip install beacon2-cbi-tools
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install .
 ```
+
+For the [published 2.0.13 release](https://pypi.org/project/beacon2-cbi-tools/2.0.13/), use `python3 -m pip install beacon2-cbi-tools==2.0.13` in a separate environment and run `bff-tools`.
 
 Python 3.10 through 3.14 is supported. Docker, Apptainer, and source/HPC instructions are available in the [installation guide](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/getting-started/installation/).
 
 Check the installation and run the packaged example without downloading annotation databases:
 
 ```bash
-bff-tools doctor
-bff-tools demo
+bfftools doctor
+bfftools demo
 ```
 
 ## Data flow
 
-![Flow from source metadata and variants through Beacon v2 CBI Tools to portable BFF files and a downstream Beacon service](docs-site/static/img/beaconization-workflow.svg)
+VCF and TSV conversion now writes VRS Alleles by default. For deployments that expect the previous Beacon representation, use `--variation-format legacy`.
+
+![Flow from source metadata and variants through BFFtools to portable BFF files and a downstream Beacon service](docs-site/static/img/beaconization-workflow.svg)
 
 ## Roadmap
 

@@ -16,13 +16,13 @@ Metadata validation and conversion of a compatibly annotated VCF need only Pytho
 
 ## 1. Install the Released Package
 
-Create an isolated environment:
+The published 2.0.13 release provides `bff-tools`. For `bfftools` and Beacon 2.3.0 validation, skip to step 2. Use a separate environment for each installation.
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install --upgrade pip
-python3 -m pip install beacon2-cbi-tools
+python3 -m pip install beacon2-cbi-tools==2.0.13
 ```
 
 Verify it:
@@ -39,21 +39,22 @@ bff-tools install-resources --help
 Install from a source checkout for development or an unreleased version:
 
 ```bash
-git clone https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools.git
-cd beacon2-cbi-tools
+git clone https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools.git bfftools
+cd bfftools
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install --upgrade pip
 python3 -m pip install .
+bfftools --version
 ```
 
-The `bin/bff-tools` checkout shim invokes the same package code without requiring a global installation.
+Both `bin/bfftools` and `bin/bff-tools` run directly from a checkout. The installed commands use the same entry point. For 2.0.13, substitute `bff-tools` in the examples below.
 
 ## 3. Validate Metadata
 
 ```bash
-bff-tools validate --template-out metadata.xlsx
-bff-tools validate -i metadata.xlsx -o bff
+bfftools validate --template-out metadata.xlsx
+bfftools validate -i metadata.xlsx -o bff
 ```
 
 No annotation bundle is needed for this step.
@@ -79,7 +80,7 @@ HPC users should prefer site modules when available. Prepare the shared bundle u
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools install-resources
+bfftools install-resources
 ```
 
 The installed package contains the standard resource layout. Use `--config` or `BFF_TOOLS_CONFIG` only when the bundle layout or site-managed executable paths differ from that default.
@@ -87,7 +88,7 @@ The installed package contains the standard resource layout. Use `--config` or `
 ## 5. Annotate and Convert
 
 ```bash
-bff-tools vcf -i cohort.vcf.gz \
+bfftools vcf -i cohort.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
   -o cohort-bff
@@ -96,7 +97,7 @@ bff-tools vcf -i cohort.vcf.gz \
 Annotation is enabled by default. For a VCF that already has a compatible SnpEff `ANN` header and annotations:
 
 ```bash
-bff-tools vcf -i cohort.annotated.vcf.gz \
+bfftools vcf -i cohort.annotated.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
   --no-annotate \
@@ -120,7 +121,7 @@ Project and bundle maintainers can additionally run the developer integration te
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools test
+bfftools test
 ```
 
 That test covers normalization, SnpEff, dbNSFP, ClinVar, COSMIC, VCF-to-BFF conversion, schema validation, and semantic comparison with the versioned reference output. It is not required for routine beaconization.
@@ -130,7 +131,7 @@ That test covers normalization, SnpEff, dbNSFP, ClinVar, COSMIC, VCF-to-BFF conv
 - **Python import failure:** reactivate the intended virtual environment and reinstall the package.
 - **Executable not available:** use an absolute executable path in a custom configuration or load the required module before running.
 - **Configured file missing:** verify `BFF_TOOLS_DATA`, assembly selection, architecture, and filesystem permissions.
-- **SnpEff database missing:** verify the `snpeffdata` directory in the resolved configuration. `bff-tools` supplies it with `-dataDir` and disables network downloads.
+- **SnpEff database missing:** verify the `snpeffdata` directory in the resolved configuration. `bfftools` supplies it with `-dataDir` and disables network downloads.
 - **Output directory exists:** choose a new `-o` path; runs do not overwrite previous results.
 
 MongoDB clients are optional downstream tools and must be installed separately.

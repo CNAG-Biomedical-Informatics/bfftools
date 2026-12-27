@@ -42,16 +42,18 @@ jobs:
           python -m build
           python -m pip install --force-reinstall dist/*.whl
           cd /tmp
+          bfftools --version
           bff-tools --version
-          bff-tools validate --help
-          bff-tools install-resources --help
-          bff-tools install-resources --print-links
-          bff-tools doctor --no-color
-          bff-tools test --help
-          bff-tools compare --help
-          bff-tools demo --output-dir /tmp/bff-tools-wheel-demo --no-browser
-          bff-tools validate --check-schema
-          bff-tools validate --input /tmp/bff-tools-wheel-demo/vcf/genomicVariationsVcf.json.gz --gv-vcf --check-schema --no-color --no-emoji
+          test "$(bfftools --version)" = "$(bff-tools --version)"
+          bfftools validate --help
+          bfftools install-resources --help
+          bfftools install-resources --print-links
+          bfftools doctor --no-color
+          bfftools test --help
+          bfftools compare --help
+          bfftools demo --output-dir /tmp/bfftools-wheel-demo --no-browser
+          bfftools validate --check-schema
+          bff-tools validate --input /tmp/bfftools-wheel-demo/vcf/genomicVariationsVcf.json.gz --gv-vcf --check-schema --no-color --no-emoji
           python - <<'PY'
           import os
           from pathlib import Path
@@ -62,9 +64,9 @@ jobs:
           assert config_path.is_file(), config_path
           assert config_path.name == "config.yaml", config_path
           assert all(path.is_file() for path in REQUIRED_ASSETS), REQUIRED_ASSETS
-          os.environ[DATA_ROOT_ENV] = "~/bff-tools-wheel-data"
+          os.environ[DATA_ROOT_ENV] = "~/bfftools-wheel-data"
           config = read_config_file(None, annotate=False)
-          assert config["base"] == str(Path("~/bff-tools-wheel-data").expanduser().resolve())
+          assert config["base"] == str(Path("~/bfftools-wheel-data").expanduser().resolve())
           PY
 
   static-checks:

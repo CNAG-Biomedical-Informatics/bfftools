@@ -7,6 +7,7 @@ import os
 import re
 import socket
 import sys
+from contextlib import closing, nullcontext
 from pathlib import Path
 from typing import Any, BinaryIO, Iterator, Sequence, TextIO
 
@@ -22,8 +23,10 @@ except ImportError:  # pragma: no cover - exercised by the explicit fallback tes
 
 try:
     from .version import VERSION
+    from .vrs_allele import FastaReference, vrs_allele
 except ImportError:  # pragma: no cover - direct script execution from the source tree
     from version import VERSION
+    from vrs_allele import FastaReference, vrs_allele
 
 OUTPUT_NAME = "genomicVariationsVcf.json.gz"
 JSONL_OUTPUT_NAME = "genomicVariationsVcf.jsonl.gz"
@@ -477,7 +480,9 @@ def map_frequency(info: dict[str, str]) -> list[dict[str, Any]]:
     return result
 
 
-def map_identifiers(variant: dict[str, str], info: dict[str, str]) -> dict[str, Any]:
+def map_identifiers(
+    variant: dict[str, str], info: dict[str, str], *, legacy: bool = False
+) -> dict[str, Any]:
     identifiers: dict[str, Any] = {}
     if "dbNSFP_clinvar_hgvs" in info:
         identifiers["genomicHGVSId"] = info["dbNSFP_clinvar_hgvs"]
@@ -489,9 +494,6 @@ def map_identifiers(variant: dict[str, str], info: dict[str, str]) -> dict[str, 
         gene = genes.split(",", 1)[0] if perl_truth(genes) else None
         identifiers["genomicHGVSId"] = f"{gene or variant['CHROM']}{suffix}"
 
-    if perl_truth(info.get("dbNSFP_clinvar_id")):
-        identifiers["clinvarVariantId"] = f"clinvar:{info['dbNSFP_clinvar_id']}"
-
     for output_key, hgvs_key, ensembl_key in IDENTIFIER_FIELDS:
         hgvs_ids = info[hgvs_key].split(",") if perl_truth(info.get(hgvs_key)) else []
         ensembl_ids = info[ensembl_key].split(",") if ensembl_key in info else []
@@ -502,12 +504,22 @@ def map_identifiers(variant: dict[str, str], info: dict[str, str]) -> dict[str, 
 
     for source, field, notes, reference in ALTERNATIVE_IDENTIFIERS:
         value = info.get(field)
-        if perl_truth(value):
+        if not perl_truth(value):
+            continue
+        values = [value]
+        if source == "ClinVar":
+            # dbNSFP can repeat a Variation ID per transcript. Beacon 2.3
+            # accepts only one ID here; keep distinct IDs as alternatives.
+            if not legacy:
+                values = list(dict.fromkeys(v for v in value.split(",") if v not in ("", ".")))
+            if len(values) == 1:
+                identifiers["clinvarVariantId"] = f"clinvar:{values[0]}"
+        for item in values:
             identifiers.setdefault("variantAlternativeIds", []).append(
                 {
-                    "id": f"{source}:{value}",
+                    "id": f"{source}:{item}",
                     "notes": notes,
-                    "reference": f"{reference}{value}",
+                    "reference": f"{reference}{item}",
                 }
             )
     return identifiers
@@ -577,12 +589,14 @@ def map_record(
     dataset_id: str,
     provenance: dict[str, Any],
     annotated_with: dict[str, Any],
+    variation_format: str = "vrs",
+    reference: FastaReference | None = None,
 ) -> dict[str, Any]:
     position = int(variant["POS"])
     start = position - 1
     contig = canonical_contig_name(variant["CHROM"])
     normalized_variant = {**variant, "CHROM": contig}
-    identifiers = map_identifiers(normalized_variant, info)
+    identifiers = map_identifiers(normalized_variant, info, legacy=variation_format == "legacy")
     record: dict[str, Any] = {
         "_info": {
             "vcf2bff": provenance,
@@ -608,20 +622,33 @@ def map_record(
     variant_level = map_variant_level_data(info, annotated_with)
     if variant_level:
         record["variantLevelData"] = variant_level
-    record["variation"] = {
-        "referenceBases": variant["REF"],
-        "alternateBases": variant["ALT"],
-        "variantType": info["VT"],
-        "location": {
-            "sequence_id": f"HGVSid:{identifiers['genomicHGVSId']}",
-            "type": "SequenceLocation",
-            "interval": {
-                "type": "SequenceInterval",
-                "start": {"type": "Number", "value": start},
-                "end": {"type": "Number", "value": position},
+    if variation_format == "legacy":
+        record["variation"] = {
+            "referenceBases": variant["REF"],
+            "alternateBases": variant["ALT"],
+            "variantType": info["VT"],
+            "location": {
+                "sequence_id": f"HGVSid:{identifiers['genomicHGVSId']}",
+                "type": "SequenceLocation",
+                "interval": {
+                    "type": "SequenceInterval",
+                    "start": {"type": "Number", "value": start},
+                    "end": {"type": "Number", "value": position},
+                },
             },
-        },
-    }
+        }
+    elif variation_format == "vrs":
+        try:
+            record["variation"] = vrs_allele(variant, genome, contig, start, reference)
+        except ValueError as exc:
+            raise ConversionError(f"{record['variantInternalId']}: {exc}") from exc
+        # VRS may expand the interval across a repeat. Keep the original VCF
+        # alleles with its anchor for browser display and database links.
+        record["_position"].update(
+            referenceBases=variant["REF"], alternateBases=variant["ALT"], variantType=info["VT"]
+        )
+    else:
+        raise ConversionError(f"Unknown variation format: {variation_format}")
     record["variantQuality"] = {
         "QUAL": None if variant["QUAL"] == "." else perl_number(variant["QUAL"]),
         "FILTER": None if variant["FILTER"] == "." else variant["FILTER"],
@@ -656,6 +683,8 @@ def iter_bff_records(
     genome: str,
     dataset_id: str,
     provenance: dict[str, Any],
+    variation_format: str = "vrs",
+    reference_path: Path | None = None,
     verbose: bool = False,
     progress_every: int = 10_000,
 ) -> Iterator[dict[str, Any]]:
@@ -664,7 +693,10 @@ def iter_bff_records(
     sample_ids: list[str] = []
     annotated_with = annotation_metadata(genome)
     source_records = 0
-    with open_vcf(input_path) as handle:
+    use_fasta = variation_format == "vrs" and reference_path is not None
+    with open_vcf(input_path) as handle, (
+        closing(FastaReference(reference_path)) if use_fasta else nullcontext()
+    ) as reference:
         for line in handle:
             if line.startswith("##INFO=<ID=ANN,Number"):
                 ann_fields = parse_ann_header(line)
@@ -693,7 +725,7 @@ def iter_bff_records(
             uid = variant_internal_id(variant)
             if not ann_fields or ann_positions is None:
                 raise ConversionError(
-                    "VCF has no usable SnpEff ANN header; rerun bff-tools with "
+                    "VCF has no usable SnpEff ANN header; rerun bfftools with "
                     "--annotate or provide a compatibly annotated VCF"
                 )
             if variant["ALT"].startswith("<"):
@@ -726,6 +758,8 @@ def iter_bff_records(
                 dataset_id=dataset_id,
                 provenance=provenance,
                 annotated_with=annotated_with,
+                variation_format=variation_format,
+                reference=reference,
             )
 
 
@@ -737,6 +771,8 @@ def convert_vcf(
     dataset_id: str,
     project_dir: str,
     threads: int,
+    variation_format: str = "vrs",
+    reference_path: Path | None = None,
     jsonl: bool = False,
     verbose: bool = False,
     progress_every: int = 10_000,
@@ -763,6 +799,8 @@ def convert_vcf(
             genome=genome,
             dataset_id=dataset_id,
             provenance=provenance,
+            variation_format=variation_format,
+            reference_path=reference_path,
             verbose=verbose,
             progress_every=progress_every,
         ):
@@ -785,6 +823,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dataset-id", "-d", required=True)
     parser.add_argument("--project-dir", "-p", required=True)
     parser.add_argument("--genome", "-g", choices=("hg19", "hg38", "hs37"), required=True)
+    parser.add_argument("--variation-format", choices=("vrs", "legacy"), default="vrs")
+    parser.add_argument("--reference", type=Path, help="indexed FASTA for VRS normalization")
     parser.add_argument("--out-dir", type=Path, default=Path("."))
     parser.add_argument("--threads", "-t", type=int, default=os.cpu_count() or 1)
     parser.add_argument(
@@ -823,6 +863,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             dataset_id=args.dataset_id,
             project_dir=args.project_dir,
             threads=args.threads,
+            variation_format=args.variation_format,
+            reference_path=args.reference,
             jsonl=args.jsonl,
             verbose=args.verbose,
             progress_every=args.progress_every,

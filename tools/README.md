@@ -16,7 +16,7 @@ mkdir -p "$PARITY/python"
   --dataset-id CINECA_synthetic_cohort_EUROPE_UK1 \
   --project-dir cineca_chr22 --out-dir "$PARITY/python" --threads 1
 
-bff-tools compare \
+bfftools compare \
   --expected "$PARITY/perl/genomicVariationsVcf.json.gz" \
   --actual "$PARITY/python/genomicVariationsVcf.json.gz"
 ```

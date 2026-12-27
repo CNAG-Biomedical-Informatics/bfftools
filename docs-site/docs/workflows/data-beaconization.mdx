@@ -46,7 +46,7 @@ The toolkit prepares research data and annotations. It is not a medical device a
 Export the workbook shipped with the installed package:
 
 ```bash
-bff-tools validate --template-out metadata.xlsx
+bfftools validate --template-out metadata.xlsx
 ```
 
 The [CINECA synthetic workbook](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/blob/main/CINECA_synthetic_cohort_EUROPE_UK1/current/Beacon-v2-Models_CINECA_UK1.xlsx) is a populated reference for the currently supported schema version.
@@ -81,15 +81,15 @@ Most projects leave the workbook `genomicVariations` sheet empty because VCF or 
 Convert and validate the completed workbook:
 
 ```bash
-bff-tools validate -i metadata.xlsx -o bff
+bfftools validate -i metadata.xlsx -o bff
 ```
 
 :::tip[Starting from an existing spreadsheet or clinical format?]
-The workbook above is designed for metadata already arranged in Beacon entity worksheets. For a regular Excel table, export the relevant worksheet as CSV and use [Convert-Pheno](https://github.com/CNAG-Biomedical-Informatics/convert-pheno) to map its columns to BFF. Convert-Pheno also supports sources such as REDCap, OMOP CDM, Phenopackets v2, FHIR, and CDISC. Validate the generated BFF collections with `bff-tools validate` before loading them into a Beacon.
+The workbook above is designed for metadata already arranged in Beacon entity worksheets. For a regular Excel table, export the relevant worksheet as CSV and use [Convert-Pheno](https://github.com/CNAG-Biomedical-Informatics/convert-pheno) to map its columns to BFF. Convert-Pheno also supports sources such as REDCap, OMOP CDM, Phenopackets v2, FHIR, and CDISC. Validate the generated BFF collections with `bfftools validate` before loading them into a Beacon.
 :::
 
 ```text title="Successful metadata validation"
-🧬 BFF Tools Validator  v2.0.13
+🧬 BFFtools Validator  v2.3.0.dev0
 Build and validate BFF metadata from XLSX, or validate existing BFF JSON
 
 == 🗂 analyses ==
@@ -174,7 +174,7 @@ Most raw VCFs should use the fully configured annotation workflow:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools vcf \
+bfftools vcf \
   -i cohort.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
@@ -191,13 +191,13 @@ The production mapping targets DNA-sequencing SNVs and nucleotide insertions/del
 The full stdout lists the arguments, resolved configuration, and input parameters. A successful compact run ends with:
 
 ```text title="Successful VCF conversion (stdout excerpt)"
-Starting BFF-Tools
+Starting BFFtools
   Pipeline execution begins now
 
   🧬 VCF2BFF
   🌐 BFF2HTML
 
-BFF-Tools Finished
+BFFtools Finished
   Status       => OK
   Runtime      => 1s
 ```
@@ -211,7 +211,7 @@ The assembly must match the input. `b37` is normalized to `hs37`; `hg19`, `hs37`
 Skip the external stages only when the VCF already contains a compatible SnpEff `ANN` header and annotations. dbNSFP and ClinVar fields are still strongly recommended for complete BFF records:
 
 ```bash
-bff-tools vcf \
+bfftools vcf \
   -i cohort.annotated.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
@@ -233,7 +233,7 @@ Resource versions materially affect output and must be recorded with every annot
 
 ### Diagnose a Failed VCF Run
 
-Start with the log path printed by `bff-tools`; the generated stage script records the exact command that failed.
+Start with the log path printed by `bfftools`; the generated stage script records the exact command that failed.
 
 <div className="faqList">
 
@@ -290,7 +290,7 @@ Annotation retains normalized, SnpEff, dbNSFP, ClinVar, and COSMIC VCF intermedi
 For a supported TSV/TXT export:
 
 ```bash
-bff-tools tsv \
+bfftools tsv \
   -i genotypes.txt.gz \
   --sample-id sample-1 \
   --genome hg19 \
@@ -307,20 +307,22 @@ The primary variant output is:
 cohort-bff/vcf/genomicVariationsVcf.json.gz
 ```
 
-Validate its records without loading the whole collection into memory:
+The default [variation format](../reference/outputs.md#variation-format) is a VRS Allele. For deployments that require LegacyVariation, add `--variation-format legacy` to the conversion command.
+
+Validate the records against Beacon 2.3.0 without loading the whole collection into memory:
 
 ```bash
-bff-tools validate \
+bfftools validate \
   -i cohort-bff/vcf/genomicVariationsVcf.json.gz \
   --gv-vcf
 ```
 
 ## 4. Inspect and Hand Off
 
-Generate the standalone **BFF Tools Browser** during conversion:
+Generate the standalone **BFFtools Browser** during conversion:
 
 ```bash
-bff-tools vcf -i cohort.vcf.gz \
+bfftools vcf -i cohort.vcf.gz \
   --genome hg38 --dataset-id cohort-1 \
   --browser -o cohort-bff-browser
 ```
@@ -329,7 +331,7 @@ Open the generated HTML file directly. The adjacent `browser/README.txt` records
 
 Click any row to open the variant inspector without leaving the table. It groups the clinical interpretation, variant definition, external evidence links, matched panels, and carrier genotypes while preserving the current filters and page. Categorical values retain the same color semantics used in the table.
 
-![BFF Tools Browser variant inspector showing a pathogenic variant with colored impact, clinical relevance, molecular effect, type, and filter labels](/img/bff-variant-detail-inspector.png)
+![BFFtools Browser variant inspector showing a pathogenic variant with colored impact, clinical relevance, molecular effect, type, and filter labels](/img/bff-variant-detail-inspector.png)
 
 Before handing the BFF files to a Beacon implementation, confirm:
 
@@ -341,7 +343,7 @@ Before handing the BFF files to a Beacon implementation, confirm:
 
 ## 5. Connect to a Beacon Backend
 
-`bff-tools` deliberately stops at portable BFF files. A backend can consume them without being bundled into the data-preparation application.
+`bfftools` deliberately stops at portable BFF files. A backend can consume them without being bundled into the data-preparation application.
 
 - Follow [MongoDB Import](../reference/mongodb) for indexes, repeatable upserts, and large streamed collections.
 - See [EGA Beacon v2 PI API](https://github.com/EGA-archive/beacon2-pi-api) or [Progenetix bycon](https://codeberg.org/Progenetix/bycon/) for complete Beacon server implementations.

@@ -1,7 +1,9 @@
 # Changelog
 
-## 2.0.14 - 2026-XX-XX
+## 2.3.0 - 2026-XX-XX
 
+- Renamed Beacon v2 CBI Tools to BFFtools (`bfftools`); kept `bff-tools` as a CLI alias
+- Defaulted VCF and TSV conversion to VRS Alleles (`--variation-format legacy` for older deployments) and streamed validation to Beacon 2.3.0
 - Fixed `chr`-prefixed contigs and rejected unsplit multiallelic VCF input
 
 ## 2.0.13 - 2026-07-20

@@ -2,7 +2,11 @@
 title: Install
 ---
 
-The four supported installation paths expose the same `bff-tools` CLI. Choose based on where the application and its external annotation toolchain should run.
+**BFFtools** provides the `bfftools` command. Existing scripts can keep using `bff-tools`.
+
+:::note[Which version do I need?]
+For the new command and Beacon 2.3.0 validation, [install from source](from-source). The published 2.0.13 package and image use the name `beacon2-cbi-tools` and provide only the `bff-tools` command.
+:::
 
 | Environment | Recommended path | Why |
 |---|---|---|
@@ -21,12 +25,12 @@ Create an isolated Python environment and install the published package:
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install --upgrade pip
-python3 -m pip install beacon2-cbi-tools
+python3 -m pip install beacon2-cbi-tools==2.0.13
 bff-tools --version
 bff-tools doctor
 ```
 
-The package installs the command as `bff-tools`. The `bin/bff-tools` path is only a compatibility shim for running directly from a Git checkout.
+The new PyPI distribution will be called `bfftools`. Use a fresh environment when switching from `beacon2-cbi-tools` because both distributions install the same Python module and `bff-tools` launcher.
 
 Before installing external annotation data, `doctor` should finish with `CORE READY (annotation not configured)`. This is a successful result: metadata validation, compatible pre-annotated VCF conversion, and standalone browser generation are available.
 
@@ -37,12 +41,6 @@ Install and select that bundle without editing anything under `site-packages`:
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
 bff-tools install-resources
-```
-
-Upgrade an existing environment with:
-
-```bash
-python3 -m pip install --upgrade beacon2-cbi-tools
 ```
 
 ## Two Installation Layers
@@ -62,15 +60,15 @@ Metadata validation can run after layer 1. Raw VCF and TSV conversion requires b
 
 ## Verify the Application
 
-Every installation should provide:
+Run these checks with `bfftools` (or `bff-tools` on 2.0.13):
 
 ```bash
-bff-tools --version
-bff-tools doctor
-bff-tools validate --help
-bff-tools vcf --help
-bff-tools install-resources --help
-bff-tools demo
+bfftools --version
+bfftools doctor
+bfftools validate --help
+bfftools vcf --help
+bfftools install-resources --help
+bfftools demo
 ```
 
-The doctor verifies packaged assets and reports readiness by capability without running a pipeline. The demo then exercises conversion, schema validation, and browser generation without the external bundle. After preparing annotation data, run `bff-tools doctor --genome NAME` and process a small representative raw VCF with the production configuration before starting a cohort-scale run. Project and bundle maintainers can additionally run the [packaged compact integration test](annotation-data#packaged-integration-test).
+The doctor verifies packaged assets and reports readiness by capability without running a pipeline. The demo then exercises conversion, schema validation, and browser generation without the external bundle. After preparing annotation data, run `bfftools doctor --genome NAME` and process a small representative raw VCF with the production configuration before starting a cohort-scale run. Project and bundle maintainers can additionally run the [packaged compact integration test](annotation-data#packaged-integration-test).

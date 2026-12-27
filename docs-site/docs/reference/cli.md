@@ -3,10 +3,12 @@ title: CLI
 ---
 
 ```text
-bff-tools {validate,vcf,tsv,demo,doctor,install-resources,test,compare} [options]
+bfftools {validate,vcf,tsv,demo,doctor,install-resources,test,compare} [options]
 ```
 
-Run `bff-tools <command> --help` for the installed version. Conversion creates a new project directory and never overwrites an existing one.
+`bff-tools` remains an alias for `bfftools`. Both accept the same commands and options. On version 2.0.13, use `bff-tools`.
+
+Run `bfftools <command> --help` for the installed version. Conversion creates a new project directory and never overwrites an existing one.
 
 ## `validate`
 
@@ -15,19 +17,19 @@ With XLSX input, this command converts each populated worksheet into a BFF JSON 
 Export the packaged template:
 
 ```bash
-bff-tools validate --template-out metadata.xlsx
+bfftools validate --template-out metadata.xlsx
 ```
 
 Build and validate BFF JSON from a workbook:
 
 ```bash
-bff-tools validate -i metadata.xlsx -o bff
+bfftools validate -i metadata.xlsx -o bff
 ```
 
 Validate one or more collection files:
 
 ```bash
-bff-tools validate -i individuals.json biosamples.json
+bfftools validate -i individuals.json biosamples.json
 ```
 
 | Option | Meaning |
@@ -35,7 +37,8 @@ bff-tools validate -i individuals.json biosamples.json
 | `-i`, `--input FILE ...` | One XLSX workbook or one or more named JSON collections |
 | `--template-out PATH` | Export a fresh metadata workbook instead of validating |
 | `-o`, `--out-dir DIR` | XLSX serialization destination; created when absent |
-| `-s`, `--schema-dir DIR` | Override the packaged dereferenced schemas |
+| `--schema-version VERSION` | Select Beacon `2.0.0` or `2.3.0`. The default is `2.3.0` with `--gv-vcf`, otherwise `2.0.0` |
+| `-s`, `--schema-dir DIR` | Use custom dereferenced schemas instead of a packaged version |
 | `--gv` | Include the workbook `genomicVariations` sheet or JSON collection |
 | `--gv-vcf` | Stream generated `genomicVariationsVcf.json[.gz]` or `.jsonl[.gz]` records |
 | `--check-schema` | Self-validate all schemas when used alone, or each input-selected schema before checking data |
@@ -43,14 +46,14 @@ bff-tools validate -i individuals.json biosamples.json
 | `--verbose` | Print progress for large inputs |
 
 Validation exits nonzero when schema issues are found, unless they are explicitly ignored.
-`bff-tools validate --check-schema` checks the complete schema registry without requiring input data. Combined with `--input`, it checks only the selected schemas before ordinary record validation.
+`bfftools validate --check-schema` checks the complete schema registry without requiring input data. Combined with `--input`, it checks only the selected schemas before ordinary record validation.
 
 ## `demo`
 
 Exercise the installed converter, schema validator, and standalone browser using a packaged, fully annotated fixture:
 
 ```bash
-bff-tools demo
+bfftools demo
 ```
 
 The default destination is a new `bff-tools-demo/` directory. Use `--output-dir DIR` to select another path or `--no-browser` to generate only BFF. The command requires no external annotation resources because it does not rerun annotation; it is an onboarding example, not a raw-VCF integration test.
@@ -60,7 +63,7 @@ The default destination is a new `bff-tools-demo/` directory. Use `--output-dir 
 Check packaged assets and the annotation profile selected for the current environment without executing a pipeline:
 
 ```bash
-bff-tools doctor --genome hg38
+bfftools doctor --genome hg38
 ```
 
 The default profile is `hg19`; `b37` is accepted as an alias for `hs37`. Use `-c FILE` or `--config FILE` to inspect a custom layout and `--no-color` for plain output. Configuration and data-root precedence match conversion commands.
@@ -73,7 +76,7 @@ Install the maintained external annotation bundle into the directory selected by
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools install-resources
+bfftools install-resources
 ```
 
 Pass `--data-dir DIR` instead of exporting the environment variable, or use `--print-links` to list the public Google Drive files for manual download. The command reuses existing files, verifies every archive part, assembles and extracts the bundle, and creates its writable `tmp/` directory.
@@ -84,19 +87,19 @@ Developers and bundle maintainers can run the packaged **compact** annotation in
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools test
+bfftools test
 ```
 
 The command annotates the packaged chromosome 1 1000 Genomes fixture, validates the resulting BFF, and compares all records semantically with the versioned reference output. It does **not** run the external CINECA chromosome 22 fixture. It is a development and bundle check, not a required user workflow. Use `--data-dir DIR` instead of the environment variable, `--threads N` for annotation, or `--output-dir DIR` to retain the generated project. Add `--verbose` for detailed pipeline output or `--no-color` for plain stage labels.
 
-The release-scale chromosome 22 procedure uses the regular `bff-tools vcf` and `bff-tools validate` commands plus the installed `bff-tools compare` command. Do not use plain `diff` or compare compressed-file checksums for this parity gate. See [Full CINECA Release Fixture](./validation-and-reproducibility#full-cineca-release-fixture).
+The release-scale chromosome 22 procedure uses the regular `bfftools vcf` and `bfftools validate` commands plus the installed `bfftools compare` command. Do not use plain `diff` or compare compressed-file checksums for this parity gate. See [Full CINECA Release Fixture](./validation-and-reproducibility#full-cineca-release-fixture).
 
 ## `compare`
 
 Compare two BFF genomic-variation files semantically. The command streams compressed or uncompressed JSON, ignores run-specific provenance and known order-only differences, and exits nonzero with the first differing record and JSON path:
 
 ```bash
-bff-tools compare \
+bfftools compare \
   --expected reference/genomicVariationsVcf.json.gz \
   --actual run/vcf/genomicVariationsVcf.json.gz
 ```
@@ -107,13 +110,13 @@ Annotate and convert raw VCF input:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools vcf -i cohort.vcf.gz --genome hg38 --dataset-id cohort-1
+bfftools vcf -i cohort.vcf.gz --genome hg38 --dataset-id cohort-1
 ```
 
 Annotation is enabled by default because the converter requires a compatible SnpEff `ANN` header. Pass `--no-annotate` only when the input VCF is already annotated **and already normalized to one ALT allele per record (biallelic records)**. This option bypasses the bcftools normalization stage as well as annotation. Raw input requires the external annotation bundle selected through `BFF_TOOLS_DATA`.
 
 ```bash
-bff-tools vcf -i cohort.annotated.vcf.gz \
+bfftools vcf -i cohort.annotated.vcf.gz \
   --genome hg38 --dataset-id cohort-1 --no-annotate
 ```
 
@@ -122,7 +125,7 @@ The input may be plain `.vcf` or gzip/BGZF-compressed `.vcf.gz`. Single-sample a
 ## `tsv`
 
 ```bash
-bff-tools tsv -i genotypes.txt.gz --sample-id sample-1 --genome hg19
+bfftools tsv -i genotypes.txt.gz --sample-id sample-1 --genome hg19
 ```
 
 TSV conversion creates a VCF intermediate, annotates it, and then uses the same VCF-to-BFF converter. Annotation cannot be disabled for TSV input.
@@ -137,6 +140,8 @@ TSV conversion creates a VCF intermediate, annotates it, and then uses the same 
 | `-o`, `--project-dir DIR` | Explicit new run directory |
 | `-t`, `--threads N` | Positive thread count passed to external stages and compression |
 | `--genome NAME` | `hg19`, `hg38`, `hs37`, or `b37` |
+| `--variation-format vrs\|legacy` | Write a VRS Allele (default) or the older Beacon LegacyVariation in each BFF record |
+| `--reference FASTA` | With `vcf --no-annotate`, normalize VRS alleles against an indexed FASTA without running annotation |
 | `--dataset-id ID` | Dataset identifier embedded in BFF records |
 | `--sample-id ID` | Sample identifier used by TSV conversion |
 | `--annotate`, `--no-annotate` | Annotation is enabled by default; disable only for a compatibly annotated, normalized biallelic VCF |
@@ -174,4 +179,4 @@ For finer-grained diagnostics on a short file, combine `--verbose` with a smalle
 
 ## Removed Commands
 
-The former `load` and `full` commands were retired in `2.0.13`. Data preparation remains in `bff-tools`; database deployment remains independent. See [MongoDB Import](./mongodb) for the preserved indexing and loading procedure.
+The former `load` and `full` commands were retired in `2.0.13`. Data preparation remains in `bfftools`; database deployment remains independent. See [MongoDB Import](./mongodb) for the preserved indexing and loading procedure.

@@ -59,7 +59,7 @@ bfftools vcf -i cohort.vcf.gz --genome hg38
 
 A pre-annotated VCF can bypass external annotation data with `--no-annotate` when it already contains a compatible SnpEff `ANN` header.
 
-The packaged configuration is equivalent to the repository [`bin/config.yaml`](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/blob/main/bin/config.yaml). A custom layout can override it:
+The packaged configuration is equivalent to the repository [`bin/config.yaml`](https://github.com/CNAG-Biomedical-Informatics/bfftools/blob/main/bin/config.yaml). A custom layout can override it:
 
 ```yaml
 base: /data/bfftools

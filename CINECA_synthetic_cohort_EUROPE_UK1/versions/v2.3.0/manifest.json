@@ -1,0 +1,39 @@
+{
+  "dataset": "CINECA_synthetic_cohort_EUROPE_UK1",
+  "schemaVersion": "v2.3.0",
+  "description": "Beacon 2.3.0 workbook and BFF collections derived from the v2.0.0 CINECA UK1 snapshot",
+  "sharedInputs": {
+    "phenoclinicData": "../../uk1.tsv",
+    "etlScripts": "../../scripts"
+  },
+  "workbook": {
+    "path": "Beacon-v2-Models_CINECA_UK1.xlsx",
+    "sha256": "bdf15e3aad14675d4a68d2c370f41f6f8065f3f88c9478358409a49f506d5790"
+  },
+  "bffCollections": {
+    "analyses": {
+      "path": "bff/analyses.json",
+      "sha256": "92df741b79b105ffd7f02d4e6ead6473babc3a61d06b7b909d7fb48a3518c9a7"
+    },
+    "biosamples": {
+      "path": "bff/biosamples.json",
+      "sha256": "817426882db2a1f5b1b711c1e5f44cbfa057e6564e775215d90d34ff1c3e49d3"
+    },
+    "cohorts": {
+      "path": "bff/cohorts.json",
+      "sha256": "056d25a4a88d5ac66f343b1321a43b644d4d7f8d935b27c808731bbf417dedac"
+    },
+    "datasets": {
+      "path": "bff/datasets.json",
+      "sha256": "f06ca58c72c3ab53b2c02d170123cff4595190fa72afbe42cb68abc30ddb5e4c"
+    },
+    "individuals": {
+      "path": "bff/individuals.json",
+      "sha256": "4190687253853afb3646215ae8ec88fedee9ffb642eb400f0988d9465d3d672a"
+    },
+    "runs": {
+      "path": "bff/runs.json",
+      "sha256": "6d77a9e765692ffdd01e2e34341580a8ed58dea25c1e663cd02f9dd65243c257"
+    }
+  }
+}

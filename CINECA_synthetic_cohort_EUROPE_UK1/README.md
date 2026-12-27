@@ -1,6 +1,6 @@
 # CINECA Synthetic Cohort EUROPE UK1
 
-We have included the [CINECA_synthetic_cohort_EUROPE_UK1](https://www.cineca-project.eu/cineca-synthetic-datasets) dataset to test B2RI functionalities.
+The [CINECA_synthetic_cohort_EUROPE_UK1](https://www.cineca-project.eu/cineca-synthetic-datasets) dataset provides a worked example and regression tests for BFFtools.
 
 The dataset is part of a [study](https://ega-archive.org/studies/EGAS00001002472) consisting of two datasets.
 
@@ -23,21 +23,28 @@ A [raw file](./uk1.tsv) with phenoclinic data was gently donated to us from our 
 * `current/Beacon-v2-Models_CINECA_UK1.xlsx` - Workbook for the currently supported schema version (INPUT).
 * `current/bff/*.json` - Collections generated from that workbook (OUTPUT).
 * `Beacon-v2-Models_CINECA_UK1.xlsx` and `bff` - Compatibility aliases into `current`.
-* `scripts/` - Directory containing miscellaneous (ad hoc) scripts utilized by the author for converting `uk1.tsv` into multiple `csv` files, which were then used to populate `Beacon-v2-Models_CINECA_UK1.xlsx`. The primary purpose of these scripts is to demonstrate the methods used for data transformation. It's important to note that **these scripts are tailored to the author's specific data set and are not directly applicable to other data sets. Users are encouraged to develop their own ETL methods for transforming raw data into the CSV format**.
+* `scripts/` - Dataset-specific examples that converted `uk1.tsv` to CSV files for the original workbook. They are not a general-purpose importer.
 
 ### Schema versions
 
-The workbook and its generated BFF collections are kept together under
-`versions/<schema-version>/`. User-facing documentation follows `current`, which
-mirrors the version tested against the schemas bundled with Beacon v2 CBI
-Tools. Keeping `current` as a real directory makes these files browsable on
-GitHub. The top-level workbook and `bff` paths are compatibility symlinks into
-`current`.
+[`current/`](./current/) mirrors [`versions/v2.3.0/`](./versions/v2.3.0/), the
+default for BFFtools. It is a real directory so the files can be browsed on
+GitHub. The top-level workbook and `bff` are compatibility symlinks into it.
+The original publication snapshot remains unchanged in
+[`versions/v2.0.0/`](./versions/v2.0.0/). Each manifest records SHA-256
+checksums for the workbook and its six BFF collections.
 
-The original publication snapshot is retained unchanged under `versions/v2.0.0`.
-Its manifest records checksums for the workbook and all six BFF collections.
-Raw input data and ETL scripts remain at the top level because they are shared
-between schema versions.
+The 2.3.0 workbook uses `individuals.measurements` instead of `measures` and
+stores each quantity directly in `measurementValue`. All 7,512 measurements
+are preserved. The dataset's `info.beacon.version` identifies the new schema.
+
+From this directory, rebuild either set of 10,018 metadata records:
+
+```bash
+../bin/bfftools validate -i current/Beacon-v2-Models_CINECA_UK1.xlsx -o bff-2.3.0
+../bin/bfftools validate --schema-version 2.0.0 \
+  -i versions/v2.0.0/Beacon-v2-Models_CINECA_UK1.xlsx -o bff-2.0.0
+```
 
 ## External Files (Google Drive Downloads)
 

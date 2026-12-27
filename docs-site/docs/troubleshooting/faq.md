@@ -129,7 +129,7 @@ The CLI does not rename contigs or lift coordinates. `hg19` and `hs37` are not i
 <details>
 <summary>Are worked GRCh38 and GRCh37 inputs available?</summary>
 
-Yes. The repository includes a compact [GRCh38 / hg38 worked example](../examples/hg38) derived from 1000 Genomes chromosome 22, including the commands used to recreate and beaconize it. Compact [GRCh37 / hs37 fixtures](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/tree/main/src/bff_tools/integration_assets) provide converter regression inputs and expected outputs. The [CINECA synthetic cohort](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/tree/main/CINECA_synthetic_cohort_EUROPE_UK1) provides a populated metadata example; its full GRCh37/hs37d5 chromosome 22 release fixture is [downloaded separately](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM).
+Yes. The repository includes a compact [GRCh38 / hg38 worked example](../examples/hg38) derived from 1000 Genomes chromosome 22, including the commands used to recreate and beaconize it. Compact [GRCh37 / hs37 fixtures](https://github.com/CNAG-Biomedical-Informatics/bfftools/tree/main/src/bff_tools/integration_assets) provide converter regression inputs and expected outputs. The [CINECA synthetic cohort](https://github.com/CNAG-Biomedical-Informatics/bfftools/tree/main/CINECA_synthetic_cohort_EUROPE_UK1) provides a populated metadata example; its full GRCh37/hs37d5 chromosome 22 release fixture is [downloaded separately](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM).
 
 The compact files are suitable for learning and CI. `bfftools test` uses the packaged chromosome 1 fixture; it does not run chromosome 22. The complete CINECA chr22 VCF used for release acceptance is intentionally kept outside Git and is processed separately with the application's normal VCF and validation commands.
 
@@ -233,6 +233,8 @@ For a regular Excel table, export the relevant worksheet as CSV and use [Convert
 <details>
 <summary>Why was a workbook collection not written?</summary>
 
+Empty or missing sheets are skipped. At least one recognized sheet must have data below its headers. To include `genomicVariations`, add `--gv`.
+
 By default, a worksheet with schema issues is not written. The report names the collection, the actual workbook row, and the generated JSON path:
 
 ```text
@@ -250,10 +252,17 @@ Correct the named workbook row and rerun. `--ignore-validation` can write interm
 Ontology identifiers require a prefix and local identifier separated by a colon:
 
 ```text
-row 2: ethnicity.id: 'European' does not match '^\w[^:]+:.+$'
+row 2: ethnicity.id: 'European' does not match '^[A-Za-z_][A-Za-z0-9._-]*:.+$'
 ```
 
 Replace free text in the `.id` column with a real ontology identifier such as `PREFIX:TERM`, and put the human-readable value in `.label`. Do not invent a code merely to satisfy the pattern.
+
+</details>
+
+<details>
+<summary>Why does validation warn about individuals.measures?</summary>
+
+The 2.3.0 schema checks `measurements`, not the old `measures` property. For a 2.0.0 workbook, run `bfftools validate --schema-version 2.0.0 -i metadata.xlsx -o bff`. To [migrate to 2.3.0](../reference/validation-and-reproducibility#schema-versions), rename the columns and remove the `quantity` wrapper from numeric measurement values.
 
 </details>
 

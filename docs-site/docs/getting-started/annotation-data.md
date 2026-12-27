@@ -65,7 +65,7 @@ export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
 
 The PyPI wheel, container image, and source checkout contain the standard resource layout. The driver expands and resolves `BFF_TOOLS_DATA`, validates the files needed for the selected assembly, and records the resolved paths in `log.json`. It also passes the local SnpEff directory through `-dataDir` with downloads disabled, so `snpEff.config` does not need to be edited.
 
-The packaged layout is equivalent to [`bin/config.yaml`](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/blob/main/bin/config.yaml):
+The packaged layout is equivalent to [`bin/config.yaml`](https://github.com/CNAG-Biomedical-Informatics/bfftools/blob/main/bin/config.yaml):
 
 ```yaml
 base: /beacon2-cbi-tools-data

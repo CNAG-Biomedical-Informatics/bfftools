@@ -5046,7 +5046,7 @@
          "beacon" : {
             "contact" : "manuel.rueda@crg.eu",
             "mapping" : "Manuel Rueda",
-            "version" : "v2.0"
+            "version" : "v2.3.0"
          },
          "dataset" : {
             "derived" : [

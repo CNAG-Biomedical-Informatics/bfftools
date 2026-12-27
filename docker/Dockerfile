@@ -4,7 +4,7 @@ ARG BFF_TOOLS_VERSION=development
 ARG VCS_REF=unknown
 
 LABEL org.opencontainers.image.authors="Manuel Rueda <manuel.rueda@cnag.eu>" \
-      org.opencontainers.image.source="https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools" \
+      org.opencontainers.image.source="https://github.com/CNAG-Biomedical-Informatics/bfftools" \
       org.opencontainers.image.title="BFFtools" \
       org.opencontainers.image.version="${BFF_TOOLS_VERSION}" \
       org.opencontainers.image.revision="${VCS_REF}" \

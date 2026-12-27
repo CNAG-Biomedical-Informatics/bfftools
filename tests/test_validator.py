@@ -87,8 +87,11 @@ class ValidatorTests(unittest.TestCase):
         )
 
     def test_row_to_document_rejects_malformed_json_cell(self) -> None:
-        with self.assertRaisesRegex(ValidatorError, "Invalid JSON cell value"):
-            row_to_document(("id", "values"), ("person-1", "[broken"))
+        for header in ("info", "measurements_measurementValue"):
+            with self.subTest(header=header), self.assertRaisesRegex(
+                ValidatorError, f"Invalid JSON cell value in '{header}' at character 2"
+            ):
+                row_to_document(("id", header), ("person-1", "[broken"))
 
     def test_json_validation_reports_schema_errors(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -211,15 +214,123 @@ class ValidatorTests(unittest.TestCase):
                 expected = (expected_dir / f"{collection}.json").read_bytes()
                 self.assertEqual(actual, expected, collection)
 
-    def test_workbook_output_directory_is_created(self) -> None:
+    def test_current_cineca_workbook_recreates_all_six_collections(self) -> None:
         workbook = CINECA_CURRENT / "Beacon-v2-Models_CINECA_UK1.xlsx"
         with tempfile.TemporaryDirectory() as tmpdir:
             output_dir = Path(tmpdir) / "nested" / "bff"
-            with warnings.catch_warnings():
-                warnings.filterwarnings("ignore", message="Unknown extension is not supported")
-                report = validate_inputs([workbook], output_dir=output_dir)
+            report = validate_inputs([workbook], output_dir=output_dir)
+            self.assertTrue(report.ok, report.issues[:2])
+            self.assertEqual(report.checked, 10018)
+            self.assertFalse(any(collection.warning for collection in report.collections))
+            for name in validator.METADATA_COLLECTIONS:
+                expected = CINECA_CURRENT / "bff" / f"{name}.json"
+                self.assertEqual((output_dir / expected.name).read_bytes(), expected.read_bytes(), name)
+
+    def test_cineca_migration_preserves_records_and_measurements(self) -> None:
+        # Additional properties can pass schema validation even if a field was renamed.
+        for collection in validator.METADATA_COLLECTIONS:
+            path = Path("bff") / f"{collection}.json"
+            previous = json.loads((CINECA_V2 / path).read_bytes())
+            current = json.loads((CINECA_CURRENT / path).read_bytes())
+            if collection == "individuals":
+                self.assertEqual(len(previous), 2504)
+                for person in previous:
+                    person["measurements"] = person.pop("measures")
+                    self.assertEqual(len(person["measurements"]), 3)
+                    for measurement in person["measurements"]:
+                        measurement["measurementValue"] = measurement["measurementValue"]["quantity"]
+            elif collection == "datasets":
+                previous[0]["info"]["beacon"]["version"] = "v2.3.0"
+            self.assertEqual(len(previous), len(current), collection)
+            for old, new in zip(previous, current):
+                self.assertEqual(old, new, f"{collection}: {old['id']}")
+
+    def test_old_individual_measures_warn_once_only_for_packaged_v230(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            path = root / "individuals.json"
+            path.write_text(json.dumps([
+                {"id": name, "sex": {"id": "NCIT:C20197"}, "measures": []}
+                for name in ("one", "two")
+            ]), encoding="utf-8")
+            report = validate_inputs([path])
             self.assertTrue(report.ok)
-            self.assertTrue((output_dir / "individuals.json").is_file())
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                print_report(report, no_color=True, no_emoji=True)
+            self.assertEqual(output.getvalue().count("Warning:"), 1)
+            self.assertIn("individuals.measures", output.getvalue())
+            self.assertIn("--schema-version 2.0.0", output.getvalue())
+            self._write_schema(root)
+            for schema_dir in (SCHEMA_V2, root):
+                report = validate_inputs([path], schema_dir=schema_dir)
+                self.assertIsNone(report.collections[0].warning)
+
+    def test_v230_individual_age_and_measurement_shapes(self) -> None:
+        age = {"iso8601duration": "P40Y"}
+        interval = {"start": age, "end": {"iso8601duration": "P45Y"}}
+        quantity = {"value": 85.6, "unit": {"id": "NCIT:C28252"}}
+        term = {"id": "NCIT:C38758", "label": "Positive"}
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "individuals.json"
+            for onset, value, valid in (
+                (age, quantity, True),
+                (interval, term, True),
+                ({"age": age}, quantity, False),
+                ({"start": age}, quantity, False),
+                (age, {"quantity": quantity}, False),
+            ):
+                with self.subTest(onset=onset, value=value):
+                    path.write_text(json.dumps([{
+                        "id": "one",
+                        "sex": {"id": "NCIT:C20197"},
+                        "diseases": [{"diseaseCode": {"id": "MONDO:1"}, "ageOfOnset": onset}],
+                        "measurements": [{"assayCode": {"id": "LOINC:1"}, "measurementValue": value}],
+                    }]), encoding="utf-8")
+                    report = validate_inputs([path])
+                    self.assertEqual(report.ok, valid, report.issues)
+
+    def test_fill_exported_workbook_with_single_json_objects(self) -> None:
+        from openpyxl import load_workbook
+
+        quantity = {"unit": {"id": "NCIT:C28252", "label": "Kilogram"}, "value": 85.6}
+        age = {"start": {"iso8601duration": "P40Y"}, "end": {"iso8601duration": "P45Y"}}
+        rows = {
+            "analyses": {"id": "a1", "analysisDate": "2015-09-30", "pipelineName": "example"},
+            "biosamples": {
+                "id": "b1", "biosampleStatus.id": "EFO:0009654", "sampleOriginType.id": "UBERON:0000178",
+            },
+            "cohorts": {"id": "c1", "name": "Cohort", "cohortType": "study-defined"},
+            "datasets": {"id": "d1", "name": "Dataset"},
+            "individuals": {
+                "id": "i1", "sex.id": "NCIT:C20197",
+                "measurements_assayCode.id": "LOINC:3141-9",
+                "measurements_measurementValue": json.dumps(quantity),
+                "diseases_diseaseCode.id": "MONDO:1",
+                "diseases_ageOfOnset": json.dumps(age),
+            },
+            "runs": {"id": "r1", "biosampleId": "b1", "runDate": "2015-09-30"},
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            path = export_template(root / "template.xlsx")
+            book = load_workbook(path)
+            for name, row in rows.items():
+                sheet = book[name]
+                columns = {cell.value: cell.column for cell in sheet[1]}
+                sheet.append({columns[key]: value for key, value in row.items()})
+            book.save(path)
+            book.close()
+            report = validate_inputs([path], output_dir=root)
+            self.assertTrue(report.ok, report.issues)
+            self.assertEqual(report.checked, 6)
+            person, = json.loads((root / "individuals.json").read_bytes())
+            self.assertEqual(person["measurements"], [
+                {"assayCode": {"id": "LOINC:3141-9"}, "measurementValue": quantity}
+            ])
+            self.assertEqual(person["diseases"], [
+                {"diseaseCode": {"id": "MONDO:1"}, "ageOfOnset": age}
+            ])
 
     def test_template_export_writes_packaged_workbook(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -236,6 +347,7 @@ class ValidatorTests(unittest.TestCase):
         self.assertIs(validator._coerce_scalar("false"), False)
         self.assertEqual(validator._coerce_scalar("1.5e2"), 150.0)
         self.assertEqual(validator._normalise_headers((None, " sex . id ")), ("", "sex.id"))
+        self.assertEqual(validator._normalise_headers(("\ufeffdiseases_ageOfOnset",)), ("diseases_ageOfOnset",))
 
         with self.assertRaisesRegex(ValidatorError, "empty path component"):
             validator._set_nested({}, (), "value")
@@ -406,6 +518,65 @@ class ValidatorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValidatorError, "Cannot create output"):
                 validate_inputs([workbook], output_dir=blocked_output)
 
+    def test_workbook_skips_unused_sheets_without_skipping_invalid_rows(self) -> None:
+        from openpyxl import load_workbook
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            path = export_template(root / "metadata.xlsx")
+            output = root / "bff"
+            with self.assertRaisesRegex(ValidatorError, "No data rows"):
+                validate_inputs([path], output_dir=output)
+            self.assertEqual(list(output.iterdir()), [])
+
+            book = load_workbook(path)
+            del book["analyses"]
+            del book["cohorts"]
+            book.create_sheet("cohorts")
+            book["individuals"].append(["p1", "NCIT:C20197", "male"])
+            book.save(path)
+            report = validate_inputs([path], output_dir=output)
+            self.assertTrue(report.ok, report.issues)
+            self.assertEqual(report.checked, 1)
+            self.assertEqual(report.written, (output / "individuals.json",))
+            self.assertEqual(list(output.iterdir()), list(report.written))
+            self.assertEqual([item.name for item in report.collections], ["individuals"])
+
+            book["runs"].append(["r1"])
+            book.save(path)
+            book.close()
+            report = validate_inputs([path], output_dir=output)
+            self.assertFalse(report.ok)
+            self.assertEqual(report.checked, 2)
+            self.assertEqual(report.written, (output / "individuals.json",))
+            self.assertEqual(report.issues[0].collection, "runs")
+            self.assertEqual(report.issues[0].row, 2)
+
+    def test_one_sheet_workbook_checks_only_its_schema_and_warns_about_measures(self) -> None:
+        from openpyxl import Workbook
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            path = root / "metadata.xlsx"
+            book = Workbook()
+            sheet = book.active
+            sheet.title = "individuals"
+            sheet.append(["id", "sex.id", "measures_assayCode.id"])
+            sheet.append(["p1", "NCIT:C20197", "LOINC:1"])
+            book.save(path)
+            self.assertIn("individuals.measures", validate_inputs([path], output_dir=root).collections[0].warning)
+            self._write_schema(root)
+            self.assertTrue(validate_inputs([path], output_dir=root, schema_dir=root).ok)
+
+            sheet.append(["p2", "NCIT:C20197", "[broken"])
+            book.save(path)
+            book.close()
+            report = validate_inputs([path], output_dir=root / "invalid")
+            self.assertFalse(report.ok)
+            self.assertFalse(report.written)
+            self.assertEqual(report.issues[0].row, 3)
+            self.assertIn("measures_assayCode.id", report.issues[0].message)
+
     def test_workbook_validation_reports_sheet_and_mapping_problems(self) -> None:
         from openpyxl import Workbook
 
@@ -418,7 +589,7 @@ class ValidatorTests(unittest.TestCase):
 
             missing_sheet = tmp / "missing-sheet.xlsx"
             Workbook().save(missing_sheet)
-            with self.assertRaisesRegex(ValidatorError, "missing sheet"):
+            with self.assertRaisesRegex(ValidatorError, "No data rows.*individuals"):
                 validator._validate_workbook(
                     missing_sheet,
                     schema_dir,
@@ -432,7 +603,7 @@ class ValidatorTests(unittest.TestCase):
             empty.active.title = "individuals"
             empty_path = tmp / "empty.xlsx"
             empty.save(empty_path)
-            with self.assertRaisesRegex(ValidatorError, "sheet is empty"):
+            with self.assertRaisesRegex(ValidatorError, "No data rows"):
                 validator._validate_workbook(
                     empty_path,
                     schema_dir,
@@ -445,6 +616,7 @@ class ValidatorTests(unittest.TestCase):
             no_headers = Workbook()
             no_headers.active.title = "individuals"
             no_headers.active.append(["   "])
+            no_headers.active.append(["p1"])
             no_headers_path = tmp / "no-headers.xlsx"
             no_headers.save(no_headers_path)
             with self.assertRaisesRegex(ValidatorError, "no headers"):

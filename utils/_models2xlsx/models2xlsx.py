@@ -21,81 +21,44 @@ COLLECTIONS = (
 )
 
 
-def _properties(schema: dict[str, Any], *, array_items: bool = False) -> dict[str, Any]:
-    if array_items:
-        items = schema.get("items", {})
-        return items.get("properties", {}) if isinstance(items, dict) else {}
-    properties = schema.get("properties", {})
-    return properties if isinstance(properties, dict) else {}
+def _fields(schema: dict[str, Any], path: str, depth: int = 1) -> Iterable[str]:
+    """Only a top-level array uses '_'; nested arrays and unions stay JSON cells."""
+    array = schema.get("type") == "array"
+    children = schema.get("items", {}) if array and depth == 1 else schema
+    properties = children.get("properties", {})
+    if not properties or depth == 4 or (array and depth > 1):
+        yield path
+        return
+    separator = "_" if array else "."
+    for name, child in sorted(properties.items()):
+        yield from _fields(child, path + separator + name, depth + 1)
 
 
-def _children(
-    depth: int, property_type: object, schema: dict[str, Any]
-) -> tuple[dict[str, Any], str]:
-    """Mirror the historical template layout without expanding nested arrays."""
-    if depth == 1 and property_type == "array":
-        return _properties(schema, array_items=True), "_"
-    if property_type == "array":
-        return {}, "."
-    return _properties(schema), "."
-
-
-def _remove_parent_headers(headers: Iterable[str]) -> list[str]:
-    terms = list(headers)
-    return [
-        term
-        for term in terms
-        if not any(
-            other != term
-            and (other.startswith(f"{term}.") or other.startswith(f"{term}_"))
-            for other in terms
-        )
-    ]
-
-
-def headers_from_schema(schema_path: Path) -> list[str]:
-    """Return workbook headers using the layout of the original Perl utility."""
-    with schema_path.open(encoding="utf-8") as handle:
-        schema = json.load(handle)
-
-    headers: list[str] = []
-    for name_1d, value_1d in sorted(_properties(schema).items()):
-        type_1d = "string" if name_1d == "variation" else value_1d.get("type")
-        if type_1d not in {"array", "object"}:
-            headers.append(name_1d)
+def headers_from_schema(schema_path: Path, *, legacy: bool = False) -> list[str]:
+    schema = json.loads(schema_path.read_bytes())
+    properties = schema["properties"]
+    # The original Perl template omitted free-form info and sorted all columns.
+    # In new workbooks put identifiers and other required fields first.
+    required = [] if legacy else schema.get("required", [])
+    fields = []
+    for name in [*required, *sorted(properties.keys() - set(required))]:
+        if legacy and name == "info":
             continue
-
-        properties_2d, separator_2d = _children(1, type_1d, value_1d)
-        for name_2d, value_2d in sorted(properties_2d.items()):
-            header_2d = f"{name_1d}{separator_2d}{name_2d}"
-            headers.append(header_2d)
-
-            properties_3d, separator_3d = _children(
-                2, value_2d.get("type"), value_2d
-            )
-            for name_3d, value_3d in sorted(properties_3d.items()):
-                header_3d = f"{header_2d}{separator_3d}{name_3d}"
-                headers.append(header_3d)
-
-                properties_4d, separator_4d = _children(
-                    3, value_3d.get("type"), value_3d
-                )
-                for name_4d in sorted(properties_4d):
-                    headers.append(f"{header_3d}{separator_4d}{name_4d}")
-
-    headers = sorted(_remove_parent_headers(headers))
+        fields.extend(_fields(properties[name], name))
     if schema_path.parent.name in {"cohorts", "datasets"}:
-        headers.extend(("ids.individualIds", "ids.biosampleIds"))
-    return headers
+        fields.extend(("ids.individualIds", "ids.biosampleIds"))
+    return fields
 
 
 def collection_headers(schema_dir: Path) -> dict[str, list[str]]:
+    manifest = schema_dir / "manifest.json"
+    legacy = manifest.is_file() and json.loads(manifest.read_bytes()).get("schemaVersion") == "v2.0.0"
     result: dict[str, list[str]] = {}
     for collection in COLLECTIONS:
         schema_path = schema_dir / collection / "defaultSchema.json"
         if not schema_path.is_file():
             raise FileNotFoundError(f"missing dereferenced schema: {schema_path}")
-        result[collection] = headers_from_schema(schema_path)
+        result[collection] = headers_from_schema(schema_path, legacy=legacy)
     return result
 
 
@@ -108,30 +71,37 @@ def write_csv_files(headers: dict[str, list[str]], output_dir: Path) -> None:
             csv.writer(handle, lineterminator="\n").writerow(fields)
 
 
-def write_workbook(headers: dict[str, list[str]], output_path: Path) -> None:
+def create_workbook(headers: dict[str, list[str]]):
     try:
         from openpyxl import Workbook
-        from openpyxl.styles import Font
+        from openpyxl.styles import Alignment, Font, PatternFill
         from openpyxl.utils import get_column_letter
     except ImportError as exc:  # pragma: no cover - normal project installs include it
         raise RuntimeError(
             "workbook generation requires openpyxl; install bfftools first"
         ) from exc
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
     workbook = Workbook()
     workbook.remove(workbook.active)
+    header_font = Font(name="Calibri", bold=True, color="FFFFFF", size=11)
+    header_fill = PatternFill("solid", fgColor="145C66")
     for collection, fields in headers.items():
         worksheet = workbook.create_sheet(collection)
         worksheet.append(fields)
-        worksheet.freeze_panes = "A2"
+        worksheet.freeze_panes = "B2" if fields[0] in ("id", "variantInternalId") else "A2"
+        worksheet.row_dimensions[1].height = 24
         for cell in worksheet[1]:
-            cell.font = Font(bold=True)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = Alignment(vertical="center")
         for index, field in enumerate(fields, start=1):
-            worksheet.column_dimensions[get_column_letter(index)].width = min(
-                max(len(field) + 2, 12), 60
-            )
-    workbook.save(output_path)
+            column = worksheet.column_dimensions[get_column_letter(index)]
+            column.width = min(max(len(field) + 4, 20), 64)
+            # Keep Excel from converting ISO dates to numeric serials.
+            if "date" in field.lower():
+                column.number_format = "@"
+    workbook.active = workbook["individuals"]
+    return workbook
 
 
 def default_schema_dir() -> Path:
@@ -187,7 +157,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     headers = collection_headers(args.schema_dir)
     if not args.no_csv:
         write_csv_files(headers, args.csv_dir)
-    write_workbook(headers, args.output)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    create_workbook(headers).save(args.output)
     print(f"Wrote {args.output}")
     return 0
 

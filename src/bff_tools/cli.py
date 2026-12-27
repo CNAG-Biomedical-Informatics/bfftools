@@ -120,13 +120,13 @@ def build_parser() -> argparse.ArgumentParser:
     input_group.add_argument(
         "--template-out",
         metavar="PATH",
-        help="write a fresh Beacon metadata workbook template",
+        help="write a blank Beacon 2.3.0 metadata workbook",
     )
     schema_group = validate.add_mutually_exclusive_group()
     schema_group.add_argument("-s", "--schema-dir", help="custom dereferenced schema directory")
     schema_group.add_argument(
         "--schema-version", metavar="VERSION",
-        help="packaged Beacon schema (default: 2.3.0 with --gv-vcf, otherwise 2.0.0)",
+        help="packaged Beacon schema (default: 2.3.0; also available: 2.0.0)",
     )
     validate.add_argument("-o", "--out-dir", default=".")
     validate.add_argument("-gv", "--gv", action="store_true")
@@ -320,8 +320,10 @@ def _validate_args(arg: dict[str, object]) -> None:
 def handle_validate(arg: dict[str, object]) -> int:
     template_out = arg.get("template_out")
     if template_out:
-        if arg.get("schema_version") is not None:
-            raise ValidatorError("--schema-version selects validation schemas, not a template")
+        if arg.get("schema_version") is not None or arg.get("schema_dir") is not None:
+            raise ValidatorError(
+                "--schema-version and --schema-dir select validation schemas, not a template"
+            )
         if arg.get("check_schema"):
             raise ValidatorError(
                 "--template-out and --check-schema are separate operations"
@@ -338,7 +340,7 @@ def handle_validate(arg: dict[str, object]) -> int:
         version = arg.get("schema_version")
         schema_dir = (
             packaged_schema_dir(str(version)) if version is not None
-            else default_schema_dir(streamed_genomic=bool(arg.get("gv_vcf")))
+            else default_schema_dir()
         )
         print(f"Beacon schema: {schema_dir.name}")
     if not input_files:

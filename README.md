@@ -1,55 +1,101 @@
-<div align="center">
-  <a href="https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools">
-    <img src="https://raw.githubusercontent.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/main/docs-site/static/img/logo.png" width="180" alt="BFFtools">
+<p align="center">
+  <img src="docs-site/static/img/bfftools-mark.png" width="80" height="120" alt="BFFtools">
+</p>
+
+<h1 align="center">BFFtools</h1>
+
+<p align="center">
+  Convert Excel, VCF and SNP-array data to <strong>Beacon Friendly Format (BFF)</strong> for <strong>Beacon v2</strong>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/CNAG-Biomedical-Informatics/bfftools/actions/workflows/build-and-test.yml"><img src="https://github.com/CNAG-Biomedical-Informatics/bfftools/actions/workflows/build-and-test.yml/badge.svg" alt="Build and test"></a>
+  <a href="https://github.com/CNAG-Biomedical-Informatics/bfftools/actions/workflows/build-and-test.yml"><img src="https://img.shields.io/badge/coverage-97%25-brightgreen.svg" alt="Coverage: 97%"></a>
+  <a href="https://doi.org/10.1093/bioinformatics/btac568"><img src="https://img.shields.io/badge/DOI-10.1093%2Fbioinformatics%2Fbtac568-0969da" alt="DOI: 10.1093/bioinformatics/btac568"></a>
+  <a href="https://github.com/CNAG-Biomedical-Informatics/bfftools/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="GPLv3"></a>
+</p>
+
+<p align="center">
+  <strong><a href="#quick-start">Quick start</a></strong> &middot;
+  <a href="https://cnag-biomedical-informatics.github.io/bfftools/docs/workflows/data-beaconization/">Tutorial</a> &middot;
+  <a href="https://cnag-biomedical-informatics.github.io/bfftools/">Documentation</a>
+</p>
+
+<p align="center">
+  <a href="https://cnag-biomedical-informatics.github.io/bfftools/docs/workflows/data-beaconization/">
+    <img src="docs-site/static/img/bfftools-demo.gif" width="100%" alt="The CINECA workbook produces six BFF collections. The separate VCF demo converts 1,044 variants and shows an OR4F5 allele in JSON and the standalone browser.">
   </a>
-  <h1>BFFtools</h1>
-</div>
+</p>
 
-[![Build and test](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/actions/workflows/build-and-test.yml)
-[![Coverage: 97%](https://img.shields.io/badge/coverage-97%25-brightgreen.svg)](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/actions/workflows/build-and-test.yml)
-[![Docker build](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/actions/workflows/docker-build-multi-arch.yml/badge.svg)](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/actions/workflows/docker-build-multi-arch.yml)
-[![Documentation](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/actions/workflows/documentation.yml/badge.svg)](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/actions/workflows/documentation.yml)
-![Maintenance status](https://img.shields.io/badge/maintenance-actively--developed-brightgreen.svg)
-[![License](https://img.shields.io/badge/license-GPLv3-blue.svg)](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/blob/main/LICENSE)
-[![Docker pulls](https://badgen.net/docker/pulls/manuelrueda/beacon2-cbi-tools?icon=docker&label=current-image-pulls)](https://hub.docker.com/r/manuelrueda/beacon2-cbi-tools/)
-[![Historical Docker pulls](https://badgen.net/docker/pulls/manuelrueda/beacon2-ri-tools?icon=docker&label=beacon2-ri-tools-historical-pulls)](https://hub.docker.com/r/manuelrueda/beacon2-ri-tools/)
-[![Historical EGA Docker pulls](https://badgen.net/docker/pulls/beacon2ri/beacon_reference_implementation?icon=docker&label=EGA-RI-historical-pulls)](https://hub.docker.com/r/beacon2ri/beacon_reference_implementation/)
-![Version](https://img.shields.io/badge/version-2.0.13-blue)
+## Quick start
 
-**BFFtools** prepares portable [Beacon Friendly Format (BFF)](https://docs.genomebeacons.org/models/) data for Beacon v2. Its command-line interface is called **`bfftools`**. It validates phenotypic and clinical metadata, converts VCF or SNP-array TSV input into BFF `genomicVariations`, and can generate a standalone browser report.
-
-Formerly **Beacon v2 CBI Tools**, BFFtools is actively developed at [CNAG Biomedical Informatics](https://www.cnag.eu) by the original developer of `beacon2-ri-tools`.
-
-The two historical image badges preserve the download record of earlier distributions; those images are deprecated for new installations.
-
-**[Read the documentation](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/)** for installation options, the quick start, the end-to-end tutorial, CLI reference, annotation resources, and troubleshooting.
-
-## Install
-
-From this checkout, install BFFtools in a fresh virtual environment. Both `bfftools` and `bff-tools` run the same CLI.
+From the repository root, install the development version with Python 3.10 to 3.14:
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install .
-```
-
-For the [published 2.0.13 release](https://pypi.org/project/beacon2-cbi-tools/2.0.13/), use `python3 -m pip install beacon2-cbi-tools==2.0.13` in a separate environment and run `bff-tools`.
-
-Python 3.10 through 3.14 is supported. Docker, Apptainer, and source/HPC instructions are available in the [installation guide](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/getting-started/installation/).
-
-Check the installation and run the packaged example without downloading annotation databases:
-
-```bash
 bfftools doctor
 bfftools demo
 ```
 
-## Data flow
+The demo converts an annotated VCF and validates **1,044 variants** without downloading annotation databases.
+Open `bff-tools-demo/browser/bff-tools-demo.html` to explore the **17 panel-matched variants**.
 
-VCF and TSV conversion now writes VRS Alleles by default. For deployments that expect the previous Beacon representation, use `--variation-format legacy`.
+[Docker, Apptainer and HPC](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/installation/) &middot;
+[CLI reference](https://cnag-biomedical-informatics.github.io/bfftools/docs/reference/cli/)
 
-![Flow from source metadata and variants through BFFtools to portable BFF files and a downstream Beacon service](docs-site/static/img/beaconization-workflow.svg)
+<details>
+<summary>Using the published PyPI release (2.0.13)</summary>
+
+Install [beacon2-cbi-tools 2.0.13](https://pypi.org/project/beacon2-cbi-tools/2.0.13/) in a separate environment:
+
+```bash
+python3 -m pip install \
+  beacon2-cbi-tools==2.0.13
+```
+
+This release uses `bff-tools`. The development version also accepts `bff-tools` as an alias for `bfftools`.
+
+</details>
+
+## Supported inputs
+
+In BFFtools, **Beacon metadata** refers to six [Beacon v2 entities](https://docs.genomebeacons.org/models/):
+individuals, biosamples, runs, analyses, cohorts and datasets.
+Variants go into a separate collection, `genomicVariations`.
+
+| Input | Command | Result |
+| --- | --- | --- |
+| Excel workbook | `bfftools validate` | One JSON file per populated sheet |
+| BFF JSON | `bfftools validate` | Validation report only |
+| VCF | `bfftools vcf` | BFF genomic variations |
+| SNP-array TSV or TXT | `bfftools tsv` | VCF and BFF genomic variations |
+
+Raw VCF and SNP-array inputs require the [annotation data](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/).
+VCF and TSV conversion produces VRS Alleles by default. For older deployments, use `--variation-format legacy`.
+
+<details>
+<summary>Try the CINECA workbook</summary>
+
+Download the [CINECA workbook](CINECA_synthetic_cohort_EUROPE_UK1/current/Beacon-v2-Models_CINECA_UK1.xlsx) as `cineca.xlsx` and run:
+
+```bash
+bfftools validate -i cineca.xlsx \
+  -o bff-output
+```
+
+The workbook contains 10,018 records. Compare the output with the [reference JSON files](CINECA_synthetic_cohort_EUROPE_UK1/current/bff/).
+For your own data, export a blank workbook with `bfftools validate --template-out metadata.xlsx` and fill only the sheets you need.
+
+</details>
+
+<details>
+<summary>Data flow from source files to a Beacon service</summary>
+
+![BFFtools produces portable BFF files and an optional browser report. Database storage and the Beacon API are separate.](docs-site/static/img/beaconization-workflow.svg)
+
+</details>
 
 ## Roadmap
 
@@ -58,10 +104,24 @@ VCF and TSV conversion now writes VRS Alleles by default. For deployments that e
 
 ## Citation
 
-If you use these tools in published work, please cite:
+Rueda M, Ariosa R (2022). [Beacon v2 Reference Implementation: a toolkit to enable federated sharing of genomic and phenotypic data](https://doi.org/10.1093/bioinformatics/btac568). *Bioinformatics*, btac568.
 
-Rueda M, Ariosa R. "Beacon v2 Reference Implementation: a toolkit to enable federated sharing of genomic and phenotypic data." *Bioinformatics*, btac568. <https://doi.org/10.1093/bioinformatics/btac568>
+**Historical note:** Earlier versions of BFFtools were released as Beacon 2 Reference Implementation Tools and Beacon v2 CBI Tools.
 
-## License
+## Author
 
-Written by Manuel Rueda, PhD, at [CNAG Biomedical Informatics](https://www.cnag.eu). Licensed under the GNU General Public License v3.0 or later; see [LICENSE](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/blob/main/LICENSE).
+Manuel Rueda, PhD &middot; [CNAG Biomedical Informatics](https://www.cnag.eu) &middot; [GPLv3 or later](LICENSE)
+
+---
+
+[![Docker build](https://github.com/CNAG-Biomedical-Informatics/bfftools/actions/workflows/docker-build-multi-arch.yml/badge.svg)](https://github.com/CNAG-Biomedical-Informatics/bfftools/actions/workflows/docker-build-multi-arch.yml)
+[![Docker pulls](https://badgen.net/docker/pulls/manuelrueda/beacon2-cbi-tools?icon=docker&label=current-image-pulls)](https://hub.docker.com/r/manuelrueda/beacon2-cbi-tools/)
+[![Documentation](https://github.com/CNAG-Biomedical-Informatics/bfftools/actions/workflows/documentation.yml/badge.svg)](https://github.com/CNAG-Biomedical-Informatics/bfftools/actions/workflows/documentation.yml)
+
+<details>
+<summary>Historical Docker pulls (deprecated images)</summary>
+
+[![Historical Docker pulls](https://badgen.net/docker/pulls/manuelrueda/beacon2-ri-tools?icon=docker&label=beacon2-ri-tools-historical-pulls)](https://hub.docker.com/r/manuelrueda/beacon2-ri-tools/)
+[![Historical EGA Docker pulls](https://badgen.net/docker/pulls/beacon2ri/beacon_reference_implementation?icon=docker&label=EGA-RI-historical-pulls)](https://hub.docker.com/r/beacon2ri/beacon_reference_implementation/)
+
+</details>

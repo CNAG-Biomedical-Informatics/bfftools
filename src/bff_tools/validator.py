@@ -65,6 +65,7 @@ class CollectionReport:
     name: str
     checked: int
     written: Path | None = None
+    warning: str | None = None
 
 
 @dataclass(frozen=True)
@@ -90,9 +91,7 @@ def current_schema_version() -> str:
     return version
 
 
-def default_schema_dir(*, streamed_genomic: bool = False) -> Path:
-    if streamed_genomic:
-        return packaged_schema_dir("2.3.0")
+def default_schema_dir() -> Path:
     version = current_schema_version()
     directory = SCHEMA_ROOT / version
     if not directory.is_dir():
@@ -150,12 +149,14 @@ def _coerce_scalar(value: Any) -> Any:
     return value
 
 
-def _decode_cell(value: Any) -> Any:
+def _decode_cell(value: Any, header: str) -> Any:
     if isinstance(value, str) and value.lstrip().startswith(("[", "{")):
         try:
             return json.loads(value)
         except json.JSONDecodeError as exc:
-            raise ValidatorError(f"Invalid JSON cell value: {exc.msg}") from exc
+            raise ValidatorError(
+                f"Invalid JSON cell value in '{header}' at character {exc.pos + 1}: {exc.msg}"
+            ) from exc
     return _coerce_scalar(value)
 
 
@@ -178,10 +179,12 @@ def _set_nested(target: dict[str, Any], path: Sequence[str], value: Any) -> None
     cursor[path[-1]] = value
 
 
-def _cell_values(value: Any) -> list[Any]:
-    decoded = _decode_cell(value)
+def _cell_values(value: Any, header: str) -> list[Any]:
+    decoded = _decode_cell(value, header)
     if isinstance(decoded, list):
         return decoded
+    if isinstance(decoded, dict):
+        return [decoded]
     if isinstance(value, str):
         return [_coerce_scalar(item.strip()) for item in value.split(",")]
     return [decoded]
@@ -194,7 +197,7 @@ def row_to_document(headers: Sequence[str], values: Sequence[Any]) -> dict[str, 
     for header, value in zip(headers, values):
         if not header or not _has_value(value) or ARRAY_HEADER_RE.match(header):
             continue
-        _set_nested(document, header.split("."), _decode_cell(value))
+        _set_nested(document, header.split("."), _decode_cell(value, header))
 
     for header, value in zip(headers, values):
         if not header or not _has_value(value) or not ARRAY_HEADER_RE.match(header):
@@ -203,7 +206,7 @@ def row_to_document(headers: Sequence[str], values: Sequence[Any]) -> dict[str, 
         path = tuple(part for part in re.split(r"[._]", remainder) if part)
         if not path:
             raise ValidatorError(f"Array header requires a child field: {header}")
-        for index, item in enumerate(_cell_values(value)):
+        for index, item in enumerate(_cell_values(value, header)):
             element = array_values.setdefault(root, {}).setdefault(index, {})
             _set_nested(element, path, item)
 
@@ -218,7 +221,7 @@ def _normalise_headers(values: Sequence[Any]) -> tuple[str, ...]:
         if value is None:
             headers.append("")
         else:
-            headers.append("".join(str(value).split()))
+            headers.append("".join(str(value).split()).lstrip("\ufeff"))
     return tuple(headers)
 
 
@@ -326,6 +329,20 @@ def _validate_document(
     ]
 
 
+def _measurement_warning(
+    schema_dir: Path, collection: str, documents: Sequence[Any]
+) -> str | None:
+    # The 2.3.0 schema allows additional properties, so old measurements
+    # would otherwise pass validation without their values being checked.
+    if collection == "individuals" and schema_dir == SCHEMA_ROOT / "v2.3.0":
+        if any(isinstance(doc, dict) and "measures" in doc for doc in documents):
+            return (
+                "Beacon 2.3.0 does not validate individuals.measures. "
+                "Migrate to measurements or use --schema-version 2.0.0."
+            )
+    return None
+
+
 def _write_collection(path: Path, documents: Sequence[dict[str, Any]]) -> None:
     path.write_text(
         # Match JSON::XS canonical/pretty output from the legacy validator.
@@ -368,37 +385,32 @@ def _validate_workbook(
     except (OSError, ValueError) as exc:
         raise ValidatorError(f"Cannot read XLSX workbook {workbook_path}: {exc}") from exc
 
-    missing = [collection for collection in collections if collection not in workbook.sheetnames]
-    if missing:
-        workbook.close()
-        raise ValidatorError(f"Workbook is missing sheet(s): {', '.join(missing)}")
-
     checked = 0
     written: list[Path] = []
     issues: list[ValidationIssue] = []
     collection_reports: list[CollectionReport] = []
     try:
         for collection in collections:
+            if collection not in workbook.sheetnames:
+                continue
             worksheet = workbook[collection]
             rows = worksheet.iter_rows(values_only=True)
-            try:
-                headers = _normalise_headers(next(rows))
-            except StopIteration as exc:
-                raise ValidatorError(f"Workbook sheet is empty: {collection}") from exc
-            if not any(headers):
-                raise ValidatorError(f"Workbook sheet has no headers: {collection}")
+            headers = _normalise_headers(next(rows, ()))
 
             documents: list[dict[str, Any]] = []
             collection_issues: list[ValidationIssue] = []
             destination: Path | None = None
-            validator = _load_schema_validator(
-                schema_dir,
-                collection,
-                check_schema=check_schema,
-            )
+            # Only populated sheets need a schema or an output file.
+            validator = None
             for worksheet_row, values in enumerate(rows, start=2):
                 if not any(_has_value(value) for value in values):
                     continue
+                if validator is None:
+                    if not any(headers):
+                        raise ValidatorError(f"Workbook sheet has no headers: {collection}")
+                    validator = _load_schema_validator(
+                        schema_dir, collection, check_schema=check_schema
+                    )
                 try:
                     document = row_to_document(headers, values)
                 except ValidatorError as exc:
@@ -414,20 +426,27 @@ def _validate_workbook(
                 if verbose and checked % 100 == 0:
                     print(f"  {checked} workbook rows checked")
 
-            if not documents:
-                collection_issues.append(
-                    ValidationIssue(collection, 1, "sheet contains no data rows")
-                )
+            if validator is None:
+                continue
             issues.extend(collection_issues)
             if not collection_issues or ignore_validation:
                 destination = output_dir / f"{collection}.json"
                 _write_collection(destination, documents)
                 written.append(destination)
             collection_reports.append(
-                CollectionReport(collection, len(documents), destination)
+                CollectionReport(
+                    collection, len(documents), destination,
+                    warning=_measurement_warning(schema_dir, collection, documents),
+                )
             )
     finally:
         workbook.close()
+
+    if not collection_reports:
+        hint = " Use --gv to include genomicVariations." if "genomicVariations" not in collections else ""
+        raise ValidatorError(
+            f"No data rows found. Populate at least one worksheet named: {', '.join(collections)}.{hint}"
+        )
 
     return ValidationReport(
         checked,
@@ -555,10 +574,13 @@ def _validate_json_files(
             collection,
             check_schema=check_schema,
         )
+        warning = None
         if streamed and collection == "genomicVariations":
             documents: Iterable[tuple[int, Any]] = _read_streamed_array(path)
         else:
-            documents = enumerate(_read_json_array(path), start=1)
+            records = _read_json_array(path)
+            warning = _measurement_warning(schema_dir, collection, records)
+            documents = enumerate(records, start=1)
         collection_checked = 0
         for row, document in documents:
             checked += 1
@@ -566,7 +588,9 @@ def _validate_json_files(
             issues.extend(_validate_document(validator, collection, row, document))
             if verbose and checked % 1000 == 0:
                 print(f"  {checked} JSON documents checked")
-        collection_reports.append(CollectionReport(collection, collection_checked))
+        collection_reports.append(
+            CollectionReport(collection, collection_checked, warning=warning)
+        )
     return ValidationReport(checked, (), tuple(issues), tuple(collection_reports))
 
 
@@ -587,7 +611,7 @@ def validate_inputs(
     for path in paths:
         if not path.is_file():
             raise ValidatorError(f"Input file does not exist: {path}")
-    selected_schema_dir = (schema_dir or default_schema_dir(streamed_genomic=streamed_genomic)).resolve()
+    selected_schema_dir = (schema_dir or default_schema_dir()).resolve()
     if not selected_schema_dir.is_dir():
         raise ValidatorError(f"Schema directory does not exist: {selected_schema_dir}")
     workbook_inputs = [path for path in paths if path.suffix.lower() == ".xlsx"]
@@ -656,6 +680,8 @@ def print_report(
         collection_icon = "" if no_emoji else COLLECTION_EMOJI.get(collection, "")
         print()
         print(_colorize(f"== {collection_icon}{collection} ==", BOLD, BLUE, use_color=use_color))
+        if collection_report.warning:
+            print(_colorize(f"Warning: {collection_report.warning}", YELLOW, use_color=use_color))
         if issues:
             prefix = "" if no_emoji else "✖ "
             print(

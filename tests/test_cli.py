@@ -76,8 +76,9 @@ class CliTests(unittest.TestCase):
                 "measurements": [{"assayCode": {"id": "LOINC:1"}}],
             }]), encoding="utf-8")
             for args, version, status in (
+                ([], "v2.3.0", 1),
                 (["--schema-version", "2.3.0"], "v2.3.0", 1),
-                ([], "v2.0.0", 0),  # Only the newer schema reads measurements.
+                (["--schema-version", "2.0.0"], "v2.0.0", 0),
             ):
                 stdout = io.StringIO()
                 with contextlib.redirect_stdout(stdout):
@@ -87,6 +88,14 @@ class CliTests(unittest.TestCase):
                     self.assertIn("measurementValue", stdout.getvalue())
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             cli.main(["validate", "--schema-version", "2.3.0", "--schema-dir", "local"])
+
+    def test_template_export_does_not_silently_ignore_schema_selection(self) -> None:
+        for option, value in (("--schema-version", "2.0.0"), ("--schema-dir", "local")):
+            stderr = io.StringIO()
+            with self.subTest(option=option), contextlib.redirect_stderr(stderr):
+                result = cli.main(["validate", "--template-out", "template.xlsx", option, value])
+                self.assertEqual(result, 1)
+                self.assertIn("not a template", stderr.getvalue())
 
     def test_validate_cli_can_self_validate_registry_without_input(self) -> None:
         stdout = io.StringIO()

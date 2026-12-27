@@ -49,19 +49,19 @@ This converts a packaged, fully annotated GRCh37 VCF fixture and writes `bff-too
 
 ## 3. Create and Validate Metadata JSON
 
-Export the packaged Beacon workbook template:
+Export the blank Beacon 2.3.0 workbook:
 
 ```bash
 bfftools validate --template-out metadata.xlsx
 ```
 
-After filling the workbook, convert each populated worksheet into a BFF JSON collection and validate its records:
+Fill only the sheets you need. For example, filling just `individuals` produces only `individuals.json`. Convert and validate the populated sheets:
 
 ```bash
 bfftools validate -i metadata.xlsx -o bff
 ```
 
-The output directory contains collections such as `individuals.json`, `biosamples.json`, `analyses.json`, and `datasets.json`. Each collection is written only when its rows pass the corresponding Beacon v2 schema, unless `--ignore-validation` is explicitly used.
+The output directory contains collections such as `individuals.json`, `biosamples.json`, `analyses.json`, and `datasets.json`. Only collections that pass validation are written by default. For an older workbook, add [`--schema-version 2.0.0`](../reference/validation-and-reproducibility#schema-versions).
 
 Existing JSON follows a validation-only path and is not rewritten:
 

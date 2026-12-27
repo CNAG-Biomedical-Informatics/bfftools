@@ -56,7 +56,7 @@ docker run --rm \
   install-resources --data-dir /bundle
 ```
 
-Use `install-resources --print-links` when Google Drive requires manual download. Full storage and recovery guidance is in [Annotation Data](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/getting-started/annotation-data/).
+Use `install-resources --print-links` when Google Drive requires manual download. Full storage and recovery guidance is in [Annotation Data](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/).
 
 The image defaults `BFF_TOOLS_DATA` to `/beacon2-cbi-tools-data`. The host directory and container path do not have to match; the environment value must name the path visible **inside** the container.
 
@@ -171,7 +171,7 @@ docker run --rm manuelrueda/beacon2-cbi-tools:latest validate --help
 docker run --rm manuelrueda/beacon2-cbi-tools:latest vcf --help
 ```
 
-After mounting the complete bundle, process a small representative VCF with the production configuration before starting a cohort-scale run. Image and bundle maintainers can additionally run the [packaged compact integration test](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/getting-started/annotation-data/#packaged-integration-test).
+After mounting the complete bundle, process a small representative VCF with the production configuration before starting a cohort-scale run. Image and bundle maintainers can additionally run the [packaged compact integration test](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/#packaged-integration-test).
 
 ## Troubleshooting
 
@@ -193,4 +193,4 @@ This is a Docker daemon or host-networking problem rather than a `bff-tools` err
 
 ## MongoDB
 
-There is no Compose stack in this repository. For an optional MongoDB deployment, install the clients separately and follow the [MongoDB import guide](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/reference/mongodb/).
+There is no Compose stack in this repository. For an optional MongoDB deployment, install the clients separately and follow the [MongoDB import guide](https://cnag-biomedical-informatics.github.io/bfftools/docs/reference/mongodb/).

@@ -39,7 +39,7 @@ bff-tools install-resources --help
 Install from a source checkout for development or an unreleased version:
 
 ```bash
-git clone https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools.git bfftools
+git clone https://github.com/CNAG-Biomedical-Informatics/bfftools.git
 cd bfftools
 python3 -m venv .venv
 . .venv/bin/activate
@@ -76,7 +76,7 @@ sudo apt-get install --no-install-recommends \
   bcftools default-jre-headless libsnpsift-java snpeff
 ```
 
-HPC users should prefer site modules when available. Prepare the shared bundle using the [annotation-data guide](https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/docs/getting-started/annotation-data/), then select its extracted root once:
+HPC users should prefer site modules when available. Prepare the shared bundle using the [annotation-data guide](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/), then select its extracted root once:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data

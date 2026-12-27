@@ -82,7 +82,11 @@ def main() -> int:
         started = time.perf_counter()
         print("Running Python converter...", flush=True)
         subprocess.run(
-            [*python_command(python_converter), *converter_arguments(fixture, python_output)],
+            [
+                *python_command(python_converter),
+                *converter_arguments(fixture, python_output),
+                "--variation-format", "legacy",
+            ],
             cwd=ROOT,
             check=True,
         )

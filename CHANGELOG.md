@@ -3,7 +3,9 @@
 ## 2.3.0 - 2026-XX-XX
 
 - Renamed Beacon v2 CBI Tools to BFFtools (`bfftools`); kept `bff-tools` as a CLI alias
-- Defaulted VCF and TSV conversion to VRS Alleles (`--variation-format legacy` for older deployments) and streamed validation to Beacon 2.3.0
+- Updated validation, the Excel template and CINECA examples to Beacon 2.3.0; kept `--schema-version 2.0.0`
+- Allowed partial workbooks and added column names to JSON cell errors
+- Defaulted VCF and TSV conversion to VRS Alleles (`--variation-format legacy` for older deployments)
 - Fixed `chr`-prefixed contigs and rejected unsplit multiallelic VCF input
 
 ## 2.0.13 - 2026-07-20

@@ -38,12 +38,12 @@ const sidebars: SidebarsConfig = {
         {
           type: 'link',
           label: 'GRCh37 / hs37 Fixtures',
-          href: 'https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/tree/main/testdata',
+          href: 'https://github.com/CNAG-Biomedical-Informatics/bfftools/tree/main/testdata',
         },
         {
           type: 'link',
           label: 'CINECA Synthetic Cohort',
-          href: 'https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/tree/main/CINECA_synthetic_cohort_EUROPE_UK1',
+          href: 'https://github.com/CNAG-Biomedical-Informatics/bfftools/tree/main/CINECA_synthetic_cohort_EUROPE_UK1',
         },
         'reference/supported-data',
       ],

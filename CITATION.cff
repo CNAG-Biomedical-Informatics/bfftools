@@ -7,8 +7,8 @@ authors:
     given-names: Manuel
     affiliation: CNAG Biomedical Informatics
     email: manuel.rueda@cnag.eu
-repository-code: "https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools"
-url: "https://cnag-biomedical-informatics.github.io/beacon2-cbi-tools/"
+repository-code: "https://github.com/CNAG-Biomedical-Informatics/bfftools"
+url: "https://cnag-biomedical-informatics.github.io/bfftools/"
 license: GPL-3.0-or-later
 preferred-citation:
   type: article

@@ -73,7 +73,7 @@ const config: Config = {
           position: 'left',
         },
         {
-          href: 'https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools',
+          href: 'https://github.com/CNAG-Biomedical-Informatics/bfftools',
           label: 'GitHub',
           position: 'right',
         },
@@ -104,7 +104,7 @@ const config: Config = {
           items: [
             {
               label: 'Repository',
-              href: 'https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools',
+              href: 'https://github.com/CNAG-Biomedical-Informatics/bfftools',
             },
             {
               label: 'CNAG',

@@ -49,7 +49,7 @@ Export the workbook shipped with the installed package:
 bfftools validate --template-out metadata.xlsx
 ```
 
-The [CINECA synthetic workbook](https://github.com/CNAG-Biomedical-Informatics/beacon2-cbi-tools/blob/main/CINECA_synthetic_cohort_EUROPE_UK1/current/Beacon-v2-Models_CINECA_UK1.xlsx) is a populated reference for the currently supported schema version.
+The [CINECA synthetic workbook](https://github.com/CNAG-Biomedical-Informatics/bfftools/blob/main/CINECA_synthetic_cohort_EUROPE_UK1/current/Beacon-v2-Models_CINECA_UK1.xlsx) shows how to fill in the Beacon 2.3.0 template. For an existing 2.0.0 workbook, see [Schema Versions](../reference/validation-and-reproducibility#schema-versions).
 
 <figure className="beaconWorkbookFigure">
   <div className="beaconWorkbookHeader">
@@ -69,12 +69,24 @@ The [CINECA synthetic workbook](https://github.com/CNAG-Biomedical-Informatics/b
   <figcaption>Each worksheet represents one Beacon entity collection.</figcaption>
 </figure>
 
+Fill only the collections you have. For example, you can start with `individuals` alone. Leave unused sheets blank or remove them. Keep the sheet names and the header row for each collection you use.
+
 Workbook headers encode JSON structure:
 
 - `sex.id` creates a nested object;
-- `measures_assayCode.id` creates a one-dimensional array of objects;
+- `measurements_assayCode.id` supplies the assay identifier for each entry in the `measurements` array;
 - values beginning with `[` or `{` are parsed as JSON;
 - numeric and boolean strings are serialized as JSON numbers and booleans.
+
+For example, enter a single weight measurement on the `individuals` sheet:
+
+| Column | Cell value |
+|---|---|
+| `measurements_assayCode.id` | `LOINC:3141-9` |
+| `measurements_assayCode.label` | `Weight` |
+| `measurements_measurementValue` | `{"value":85.6,"unit":{"id":"NCIT:C28252","label":"Kilogram"}}` |
+
+For several measurements, use JSON arrays in the corresponding cells, keeping assay codes, labels and values in the same order. For an age at disease onset, enter `{"iso8601duration":"P40Y"}` in `diseases_ageOfOnset`. An age range needs both `start` and `end`, each with its own `iso8601duration`.
 
 Most projects leave the workbook `genomicVariations` sheet empty because VCF or TSV conversion creates that collection in Step 2. Use `--gv` only when you intentionally maintain complementary genomic-variation records in the workbook or as a named JSON collection.
 
@@ -89,6 +101,7 @@ The workbook above is designed for metadata already arranged in Beacon entity wo
 :::
 
 ```text title="Successful metadata validation"
+Beacon schema: v2.3.0
 🧬 BFFtools Validator  v2.3.0.dev0
 Build and validate BFF metadata from XLSX, or validate existing BFF JSON
 
@@ -132,7 +145,7 @@ The report names the collection, the actual workbook row, and the path in the ge
 
 ```text
 individuals: 1 validation issue(s)
-  row 2: ethnicity.id: 'European' does not match '^\w[^:]+:.+$'
+  row 2: ethnicity.id: 'European' does not match '^[A-Za-z_][A-Za-z0-9._-]*:.+$'
 ```
 
 The `.id` cell needs a real ontology identifier in `PREFIX:TERM` form. Put human-readable text in the matching `.label` cell. Do not invent an identifier merely to satisfy the pattern.
@@ -166,7 +179,7 @@ row 2: diseases.0.ageOfOnset: ... is valid under each of ...
 
 Values beginning with `[` or `{` must be valid JSON. Unicode is supported, but pasted non-breaking spaces, typographic quotes, and invisible control characters can make a cell difficult to diagnose. Correct the workbook and rerun without `--ignore-validation` before using the output.
 
-A successful metadata run normally writes six collections: `analyses.json`, `biosamples.json`, `cohorts.json`, `datasets.json`, `individuals.json`, and `runs.json`. Empty worksheets are omitted.
+The CINECA workbook produces six collections: `analyses.json`, `biosamples.json`, `cohorts.json`, `datasets.json`, `individuals.json`, and `runs.json`.
 
 ## 2. Convert Variants
 

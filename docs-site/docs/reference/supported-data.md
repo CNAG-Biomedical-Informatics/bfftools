@@ -13,7 +13,7 @@ title: Supported Data
 
 ## Metadata Collections
 
-The packaged workbook and schemas cover:
+The packaged workbook uses Beacon 2.3.0. The validator also supports [Beacon 2.0.0](validation-and-reproducibility#schema-versions). Both schema versions cover:
 
 - `analyses`
 - `biosamples`

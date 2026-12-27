@@ -12,7 +12,7 @@ PARITY=/media/mrueda/2TBS/CNAG/Project_Beacon/CINECA/beacon2-cbi-tools-parity
 
 mkdir -p "$PARITY/python"
 /usr/bin/time -v python3 src/bff_tools/vcf2bff.py \
-  --input "$SOURCE" --genome hg19 \
+  --input "$SOURCE" --genome hg19 --variation-format legacy \
   --dataset-id CINECA_synthetic_cohort_EUROPE_UK1 \
   --project-dir cineca_chr22 --out-dir "$PARITY/python" --threads 1
 
@@ -55,10 +55,10 @@ git worktree remove /tmp/beacon2-cbi-tools-perl-oracle
 
 ## Validator golden output
 
-The CINECA workbook test compares all six generated collections byte-for-byte
-with the committed Perl-generated output:
+The CINECA tests regenerate both sets of six collections, compare the 2.0.0
+output byte-for-byte with the original Perl output, and check that all
+measurements survive the migration to 2.3.0:
 
 ```bash
-pytest -q tests/test_validator.py \
-  -k perl_generated_bff_byte_for_byte
+pytest -q tests/test_validator.py -k cineca
 ```

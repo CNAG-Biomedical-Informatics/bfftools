@@ -19,11 +19,13 @@ if SPEC is None or SPEC.loader is None:  # pragma: no cover - fixed repository p
 MODELS2XLSX = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODELS2XLSX)
 SCHEMA_DIR = MODELS2XLSX.default_schema_dir()
+LEGACY_SCHEMA_DIR = SCHEMA_DIR.parent / "v2.0.0"
+TEMPLATE = ROOT / "src" / "bff_tools" / "resources" / "Beacon-v2-Models_template.xlsx"
 
 
 class Models2XlsxTests(unittest.TestCase):
     def test_headers_preserve_legacy_template_structure(self) -> None:
-        headers = MODELS2XLSX.collection_headers(SCHEMA_DIR)
+        headers = MODELS2XLSX.collection_headers(LEGACY_SCHEMA_DIR)
         self.assertEqual(
             {collection: len(fields) for collection, fields in headers.items()},
             {
@@ -48,8 +50,6 @@ class Models2XlsxTests(unittest.TestCase):
             csv_dir = Path(tmpdir) / "csv"
             result = MODELS2XLSX.main(
                 [
-                    "--schema-dir",
-                    str(SCHEMA_DIR),
                     "--output",
                     str(output),
                     "--csv-dir",
@@ -59,13 +59,28 @@ class Models2XlsxTests(unittest.TestCase):
 
             self.assertEqual(result, 0)
             self.assertTrue(output.is_file())
-            self.assertEqual(
-                load_workbook(output, read_only=True).sheetnames,
-                list(MODELS2XLSX.COLLECTIONS),
-            )
+            generated = load_workbook(output, read_only=True)
+            packaged = load_workbook(TEMPLATE, read_only=True)
+            self.addCleanup(generated.close)
+            self.addCleanup(packaged.close)
+            self.assertEqual(generated.sheetnames, list(MODELS2XLSX.COLLECTIONS))
+            self.assertEqual(packaged.sheetnames, generated.sheetnames)
+            self.assertEqual(packaged.active.title, "individuals")
+            for sheet in generated:
+                with self.subTest(sheet=sheet.title):
+                    headers = next(sheet.values)
+                    self.assertEqual(next(packaged[sheet.title].values), headers)
+                    self.assertEqual(packaged[sheet.title].max_row, 1)
+                    self.assertEqual(len(set(headers)), len(headers))
+                    self.assertIn("info", headers)
+            individuals = next(packaged["individuals"].values)
+            self.assertEqual(individuals[:3], ("id", "sex.id", "sex.label"))
+            self.assertIn("measurements_measurementValue", individuals)
+            self.assertFalse(any(key.startswith("measures_") for key in individuals))
+            self.assertIn("variation", next(packaged["genomicVariations"].values))
             self.assertEqual(
                 (csv_dir / "analyses.csv").read_text(encoding="utf-8").strip(),
-                "aligner,analysisDate,biosampleId,id,individualId,pipelineName,"
+                "id,analysisDate,pipelineName,aligner,biosampleId,individualId,info,"
                 "pipelineRef,runId,variantCaller",
             )
 
@@ -82,8 +97,9 @@ class Models2XlsxTests(unittest.TestCase):
         if dependency_check.returncode:
             self.skipTest("legacy Perl parser dependencies are not installed")
 
+        headers = MODELS2XLSX.collection_headers(LEGACY_SCHEMA_DIR)
         for collection in MODELS2XLSX.COLLECTIONS:
-            schema_path = SCHEMA_DIR / collection / "defaultSchema.json"
+            schema_path = LEGACY_SCHEMA_DIR / collection / "defaultSchema.json"
             completed = subprocess.run(
                 [perl, str(LEGACY_PARSER), str(schema_path)],
                 capture_output=True,
@@ -91,7 +107,7 @@ class Models2XlsxTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(
-                MODELS2XLSX.headers_from_schema(schema_path),
+                headers[collection],
                 completed.stdout.strip().split(","),
                 collection,
             )

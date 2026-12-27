@@ -8,25 +8,32 @@ Schema validation is necessary, but it is not evidence that a dataset is biologi
 
 With XLSX input, `bfftools validate` first builds BFF JSON collections from the populated worksheets and writes each collection that passes validation. With JSON input, it validates existing collections without rewriting them. Both paths check every entity against the packaged dereferenced Beacon v2 schema and catch missing required properties, incompatible JSON types, malformed ontology structures, invalid enumerations, and other structural constraints.
 
-The Python validator is regression-tested against all 10,018 records in the CINECA synthetic workbook. All six generated collections must match the versioned reference files byte-for-byte.
+The tests rebuild all 10,018 records from each version of the CINECA synthetic workbook. All six collections must match their versioned reference files byte-for-byte. The tests also check that the migration preserves all 7,512 measurements.
 
 ## Schema Versions
 
-Streamed genomic validation (`--gv-vcf`) defaults to **Beacon 2.3.0**. Other validation, including the packaged workbook, defaults to **Beacon 2.0.0**. To check metadata against **2.3.0**:
+**Beacon 2.3.0** is the default for metadata and genomic variations. The exported workbook uses 2.3.0. For an existing **2.0.0** workbook or collection, select the matching schema:
 
 ```bash
-bfftools validate --schema-version 2.3.0 -i individuals.json
+bfftools validate --schema-version 2.0.0 -i metadata.xlsx -o bff-2.0.0
+bfftools validate --schema-version 2.0.0 -i individuals.json
 ```
 
-The command prints the selected version. It does not convert the records or change the default. For example, 2.0.0 uses `measures` on individuals and 2.3.0 uses `measurements`. A schema may accept an extra field without checking its contents.
+The command prints the selected version. Selecting a schema does not migrate records or change the default for future runs.
 
-Every schema version includes a manifest with its source revision and SHA-256 checksums. The CINECA workbook and its generated BFF collections use the same version hierarchy, keeping each input/output pair together. Documentation uses `CINECA_synthetic_cohort_EUROPE_UK1/current/`, while top-level CINECA paths remain compatibility aliases to the same snapshot.
+:::warning[Moving individual measurements to 2.3.0]
+Rename `measures` to `measurements` and change workbook headers from `measures_...` to `measurements_...`. For a numeric result, put `value` and `unit` directly in `measurementValue`, without the old `quantity` wrapper. See the [workbook example](../workflows/data-beaconization#1-prepare-metadata).
+
+Beacon 2.3.0 permits extra fields. BFFtools warns when it finds `individuals.measures` because those values are **not checked** by the 2.3.0 schema.
+:::
+
+Each packaged schema version has a manifest with its source revision and SHA-256 checksums. The CINECA [current workbook and BFF files](https://github.com/CNAG-Biomedical-Informatics/bfftools/tree/main/CINECA_synthetic_cohort_EUROPE_UK1/current) mirror 2.3.0. The original workbook and BFF files remain under `versions/v2.0.0/`.
 
 For custom dereferenced schemas, use `--schema-dir` instead of `--schema-version`:
 
 ```bash
 bfftools validate -i individuals.json \
-  --schema-dir /path/to/schemas/v2.0.0
+  --schema-dir /path/to/schemas/v2.3.0
 ```
 
 ### Schema Self-validation

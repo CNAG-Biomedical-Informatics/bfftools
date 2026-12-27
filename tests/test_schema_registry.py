@@ -19,10 +19,10 @@ from bff_tools.validator import ValidatorError  # noqa: E402
 
 
 class SchemaRegistryTests(unittest.TestCase):
-    def test_v230_snapshot_is_self_contained_and_does_not_change_default(self) -> None:
+    def test_v230_snapshot_is_self_contained_and_is_the_default(self) -> None:
         schema_dir = validator.packaged_schema_dir("2.3.0")
         self.assertEqual(schema_dir, validator.packaged_schema_dir("v2.3.0"))
-        self.assertEqual(validator.default_schema_dir().name, "v2.0.0")
+        self.assertEqual(validator.default_schema_dir(), schema_dir)
         manifest = json.loads((schema_dir / "manifest.json").read_bytes())
         self.assertEqual(manifest["schemaVersion"], schema_dir.name)
         self.assertEqual(set(manifest["collections"]), set(validator.COLLECTIONS))
@@ -50,16 +50,51 @@ class SchemaRegistryTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaisesRegex(ValidatorError, "2.0.0, 2.3.0"):
                 validator.packaged_schema_dir(version)
 
-    def test_current_schema_manifest_matches_complete_dereferenced_set(self) -> None:
-        version = validator.current_schema_version()
-        schema_dir = validator.default_schema_dir()
+    def test_v230_accepts_existing_vrs_1x_allele_and_copy_number_change(self) -> None:
+        # VRS 1.x inputs use sequence_id/interval and copy_change, unlike VRS 2.x.
+        allele = {
+            "type": "Allele",
+            "location": {
+                "type": "SequenceLocation",
+                "sequence_id": "ga4gh:SQ.XOgHwwR3Upfp5sZYk6ZKzvV25a4RBVu8",
+                "interval": {
+                    "type": "SequenceInterval",
+                    "start": {"type": "Number", "value": 10},
+                    "end": {"type": "Number", "value": 11},
+                },
+            },
+            "state": {"type": "LiteralSequenceExpression", "sequence": "T"},
+        }
+        copy_number = {
+            "type": "CopyNumberChange",
+            "subject": {"type": "Gene", "gene_id": "hgnc:1100"},
+            "copy_change": "efo:0030070",
+        }
+        records = [
+            {"variantInternalId": "v1", "variation": allele},
+            {"variantInternalId": "v2", "variation": copy_number},
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "genomicVariations.json"
+            path.write_text(json.dumps(records), encoding="utf-8")
+            result = validator.validate_inputs([path], include_genomic=True)
+            self.assertTrue(result.ok, result.issues)
+            self.assertEqual(result.checked, 2)
+
+            del allele["location"]["interval"]["end"]
+            copy_number["copy_change"] = "invalid"
+            path.write_text(json.dumps(records), encoding="utf-8")
+            result = validator.validate_inputs([path], include_genomic=True)
+            self.assertEqual([issue.row for issue in result.issues], [1, 2])
+
+    def test_v200_schema_manifest_matches_complete_dereferenced_set(self) -> None:
+        schema_dir = validator.packaged_schema_dir("2.0.0")
         manifest = json.loads(
             (schema_dir / "manifest.json").read_text(encoding="utf-8")
         )
 
-        self.assertEqual(version, "v2.0.0")
-        self.assertEqual(schema_dir.name, version)
-        self.assertEqual(manifest["schemaVersion"], version)
+        self.assertEqual(schema_dir.name, "v2.0.0")
+        self.assertEqual(manifest["schemaVersion"], schema_dir.name)
         self.assertIs(manifest["dereferenced"], True)
         self.assertEqual(set(manifest["collections"]), set(validator.COLLECTIONS))
 
@@ -93,7 +128,7 @@ class SchemaRegistryTests(unittest.TestCase):
     def test_cineca_current_mirror_matches_schema_and_snapshot_checksums(self) -> None:
         root = ROOT / "CINECA_synthetic_cohort_EUROPE_UK1"
         current = root / "current"
-        snapshot = root / "versions" / "v2.0.0"
+        snapshot = root / "versions" / validator.current_schema_version()
 
         self.assertTrue(current.is_dir())
         self.assertFalse(current.is_symlink())
@@ -105,21 +140,23 @@ class SchemaRegistryTests(unittest.TestCase):
         )
         self.assertEqual((root / "bff").resolve(), (current / "bff").resolve())
 
-        manifest = json.loads(
-            (snapshot / "manifest.json").read_text(encoding="utf-8")
-        )
-        self.assertEqual(manifest["schemaVersion"], validator.current_schema_version())
         self.assertEqual(
             (current / "manifest.json").read_bytes(),
             (snapshot / "manifest.json").read_bytes(),
         )
 
-        artifacts = [manifest["workbook"], *manifest["bffCollections"].values()]
-        for metadata in artifacts:
-            with self.subTest(path=metadata["path"]):
-                payload = (snapshot / metadata["path"]).read_bytes()
-                self.assertEqual(hashlib.sha256(payload).hexdigest(), metadata["sha256"])
-                self.assertEqual((current / metadata["path"]).read_bytes(), payload)
+        for version in ("v2.0.0", "v2.3.0"):
+            directory = root / "versions" / version
+            manifest = json.loads((directory / "manifest.json").read_bytes())
+            self.assertEqual(manifest["schemaVersion"], version)
+            self.assertEqual(set(manifest["bffCollections"]), set(validator.METADATA_COLLECTIONS))
+            artifacts = [manifest["workbook"], *manifest["bffCollections"].values()]
+            for metadata in artifacts:
+                with self.subTest(version=version, path=metadata["path"]):
+                    payload = (directory / metadata["path"]).read_bytes()
+                    self.assertEqual(hashlib.sha256(payload).hexdigest(), metadata["sha256"])
+                    if directory == snapshot:
+                        self.assertEqual((current / metadata["path"]).read_bytes(), payload)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ Run `bfftools <command> --help` for the installed version. Conversion creates a 
 
 ## `validate`
 
-With XLSX input, this command converts each populated worksheet into a BFF JSON collection, validates its records, and writes valid collections to the output directory. With JSON input, it validates the existing collections without rewriting them.
+With XLSX input, this command converts each populated worksheet into a BFF JSON collection, validates its records, and writes valid collections to the output directory. Unused sheets may be empty or absent. At least one selected sheet must contain data. With JSON input, it validates the existing collections without rewriting them.
 
 Export the packaged template:
 
@@ -35,9 +35,9 @@ bfftools validate -i individuals.json biosamples.json
 | Option | Meaning |
 |---|---|
 | `-i`, `--input FILE ...` | One XLSX workbook or one or more named JSON collections |
-| `--template-out PATH` | Export a fresh metadata workbook instead of validating |
+| `--template-out PATH` | Export the blank Beacon 2.3.0 workbook. Cannot be combined with schema selection |
 | `-o`, `--out-dir DIR` | XLSX serialization destination; created when absent |
-| `--schema-version VERSION` | Select Beacon `2.0.0` or `2.3.0`. The default is `2.3.0` with `--gv-vcf`, otherwise `2.0.0` |
+| `--schema-version VERSION` | Validate against Beacon `2.3.0` (default) or `2.0.0`; does not migrate records |
 | `-s`, `--schema-dir DIR` | Use custom dereferenced schemas instead of a packaged version |
 | `--gv` | Include the workbook `genomicVariations` sheet or JSON collection |
 | `--gv-vcf` | Stream generated `genomicVariationsVcf.json[.gz]` or `.jsonl[.gz]` records |

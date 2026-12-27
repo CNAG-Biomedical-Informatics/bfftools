@@ -25,11 +25,17 @@ The source schemas default to the version selected by
 under `src/bff_tools/schemas/vX.Y.Z`; an alternate schema set can be supplied
 with `--schema-dir`.
 
-The historical Perl parser is retained under `test/` as a parity oracle. The
-automated tests compare its headers with the Python generator when its Perl
-dependencies are available.
+The shell script runs `models2xlsx.py`. The 2.3.0 template puts required
+fields first and keeps nested arrays and alternative structures in JSON cells.
+The generator includes an `info` column and the cohort and dataset membership
+columns used by BFFtools. Tests check the generated headers against the blank
+workbook exported by `bfftools validate --template-out`.
 
-The workbook in `src/bff_tools/resources` remains the canonical, curated copy
-distributed with the package and may contain fields selected manually for the
-supported workflow. Do not overwrite it automatically. Review the generated
-headers and run the validator tests before deliberately replacing that file.
+Use `--schema-dir src/bff_tools/schemas/v2.0.0` for the original header layout.
+Only the optional 2.0.0 regression test runs `test/parse_defaultSchema.pl`
+when Perl, `JSON::XS` and `Path::Tiny` are installed. Neither workbook generation
+nor validation requires Perl.
+
+Review the generated workbook before replacing the packaged copy in
+`src/bff_tools/resources/`. Run `tests/test_models2xlsx.py` and
+`tests/test_validator.py` after any template change.

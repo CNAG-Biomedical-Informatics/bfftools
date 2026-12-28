@@ -2,7 +2,7 @@
 title: Annotation Data
 ---
 
-Raw research VCFs and SNP-array input require the complete annotation workflow. It normalizes alleles and adds the SnpEff ANN fields required by the BFF converter:
+Raw VCFs and SNP arrays require these annotation stages:
 
 | Stage | Purpose |
 |---|---|
@@ -12,17 +12,15 @@ Raw research VCFs and SNP-array input require the complete annotation workflow. 
 | SnpSift + ClinVar | Add clinical variation identifiers and interpretations |
 | SnpSift + COSMIC | Add somatic catalogue annotations to the VCF |
 
-The current BFF converter requires ANN and uses dbNSFP and ClinVar extensively. COSMIC is retained in the annotated VCF and provenance even where a field is not yet mapped into BFF. A VCF that already has compatible ANN data can use `--no-annotate`, but dbNSFP and ClinVar remain strongly recommended for complete output.
+Only biallelic VCFs with compatible SnpEff `ANN` headers and annotations can use `--no-annotate`. Keep dbNSFP and ClinVar for more complete output. COSMIC stays in the annotated VCF and provenance even when not mapped to BFF.
 
 ## Storage and Licensing
 
 Allow at least **200 GB** for the distributed bundle, extraction, indexes, temporary files, and annotation intermediates. Production cohorts may require considerably more working space.
 
 :::note[Third-party licenses]
-BFFtools is distributed under GPLv3. Third-party executables and biological resources in the external annotation bundle retain their own licenses and terms; they are not relicensed under the toolkit's license. Users are responsible for reviewing and complying with those terms.
+BFFtools is distributed under GPLv3. Bundled tools and databases retain their own licenses. Review and comply with their terms, especially those of dbNSFP and COSMIC, before downloading or redistributing data.
 :::
-
-Reference databases have their own terms of use. In particular, confirm that your use of dbNSFP and COSMIC complies with their academic or institutional licenses before downloading or redistributing data.
 
 `r3` means **revision 3 of the annotation bundle**. It is independent of the BFFtools release and the Beacon schema version.
 
@@ -36,30 +34,33 @@ The [bfftools-data folder on Google Drive](https://drive.google.com/drive/folder
 
 ## Install the Maintained Bundle
 
-Choose the persistent directory that will contain `databases/`, `soft/`, and writable `tmp/`, then run the installer supplied by every PyPI, container, and source distribution:
+Choose a persistent directory for `databases/`, `soft/` and writable `tmp/`:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools install-resources
 ```
 
-Use a clean directory when replacing `r1` or `r2`. The installer deliberately refuses to overlay an unversioned existing `databases/` or `soft/` layout, which prevents obsolete files from surviving an upgrade.
+Use a clean directory when upgrading from r1 or r2. The installer refuses to overwrite an unversioned layout. It checks the SHA-256 manifest against the packaged digest, verifies all seven parts (`part-00` through `part-06`), extracts the archive and records the revision.
 
-The installer checks `bfftools-data-r3.tar.gz.sha256` against the digest distributed with BFFtools before downloading missing parts. It verifies all seven parts (`part-00` through `part-06`) as it assembles `bfftools-data-r3.tar.gz`, extracts the verified archive into `BFF_TOOLS_DATA`, records the revision and creates `tmp/`.
+<details>
+<summary>Resume a download or recover from Google Drive limits</summary>
 
-Google Drive may reject or throttle the download after several large parts. Completed parts are retained, and rerunning the command later resumes the interrupted part. To download a rejected part through a browser, print the public folder and individual links without starting another automatic download:
+Rerun the installer to resume an interrupted part. Completed parts are reused. For manual downloads, list the folder and individual links:
 
 ```bash
 bfftools install-resources --print-links
 ```
 
-Download the named files into `$BFF_TOOLS_DATA`, then rerun `bfftools install-resources`; existing non-empty files are reused. If checksum verification identifies a bad or incomplete part, remove only that part and rerun. After successful extraction, the split parts and assembled archive may be removed when storage is limited; retain the checksum manifest with the run provenance.
+Save the missing parts in `$BFF_TOOLS_DATA` and rerun `bfftools install-resources`. If a checksum fails, remove only the affected part and retry. After extraction you can remove the parts and archive. Keep the checksum manifest.
 
 To check a manual download before extraction, run this in the directory containing the seven parts:
 
 ```bash
 sha256sum -c bfftools-data-r3.tar.gz.sha256
 ```
+
+</details>
 
 ## Select the Bundle
 
@@ -69,7 +70,10 @@ Set one environment variable to the extracted bundle root:
 export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 ```
 
-The PyPI wheel, container image, and source checkout contain the standard resource layout. The driver expands and resolves `BFF_TOOLS_DATA`, validates the files needed for the selected assembly, and records the resolved paths in `log.json`. It also passes the local SnpEff directory through `-dataDir` with downloads disabled, so `snpEff.config` does not need to be edited.
+BFFtools resolves the root, checks files for the selected assembly and records paths in `log.json`. SnpEff uses the local `-dataDir` with downloads disabled. No changes to `snpEff.config` are needed.
+
+<details>
+<summary>Standard directory layout and executable paths</summary>
 
 The packaged layout is equivalent to [`bin/config.yaml`](https://github.com/CNAG-Biomedical-Informatics/bfftools/blob/main/bin/config.yaml):
 
@@ -96,6 +100,8 @@ tmpdir: "{base}/tmp"
 mem: 8G
 dbnsfpset: all
 ```
+
+</details>
 
 `hs37` uses its own FASTA and the configured hg19 annotation resources. Confirm that this is appropriate for the contigs and coordinates in your VCF.
 
@@ -147,25 +153,24 @@ The normal `vcf` and `tsv` commands repeat the relevant preflight before creatin
 
 ## Packaged Integration Test
 
-:::note[Maintainer check]
-`bfftools test` is intended for application developers and annotation-bundle maintainers. Routine users do not need to run it before beaconizing data.
-:::
+For maintainers, `bfftools test` runs the full annotation workflow on the packaged 1000 Genomes GRCh37 chromosome 1 sample, validates the BFF and compares all 1,044 records with the reference. It requires the annotation bundle, not a separate fixture download.
 
-Distributions include a compact chromosome 1 input fixture and its versioned reference BFF output. Exercise the installed application and selected annotation bundle through the CLI:
+<details>
+<summary>Run the test and keep diagnostic output</summary>
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools test
 ```
 
-Temporary output is removed after a successful run. Retain the generated project for inspection when diagnosing an installation:
+Successful runs remove temporary output. To keep it:
 
 ```bash
 bfftools test --output-dir annotation-integration-review --verbose
 ```
 
-The parent test stages use colored `[PASS]`, `[INFO]`, and `[FAIL]` labels while annotation output continues to stream. Use `--no-color` or either `NO_COLOR=1` or `ANSI_COLORS_DISABLED=1` for plain logs.
+Use `--data-dir DIR` instead of `BFF_TOOLS_DATA` or `--no-color`, `NO_COLOR=1` or `ANSI_COLORS_DISABLED=1` for plain logs.
 
-This built-in test starts from a compact raw **1000 Genomes GRCh37 chromosome 1** VCF packaged with the application. It runs bcftools normalization, SnpEff, dbNSFP, ClinVar, COSMIC, Python VCF-to-BFF conversion, streamed schema validation, and semantic comparison of all 1,044 emitted records. The fixture needs no separate download, but the annotation bundle must exist at `BFF_TOOLS_DATA` or be supplied with `--data-dir`.
+</details>
 
-This compact test is distinct from the full CINECA chromosome 22 release gate. The latter is also GRCh37/hs37d5 and covers 1,103,547 raw records, 1,110,240 normalized records, and 2,504 samples. Its files remain outside Git. BFFtools performs the full annotation, conversion, and validation run, but `bfftools test` does not select or download that fixture. See [Full CINECA Release Fixture](../reference/validation-and-reproducibility#full-cineca-release-fixture) for the exact procedure.
+The [full CINECA chromosome 22 test](../reference/validation-and-reproducibility#full-cineca-release-fixture) is separate. `bfftools test` does not download or run it.

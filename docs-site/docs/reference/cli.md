@@ -10,7 +10,7 @@ Run `bfftools <command> --help` for the installed version. Conversion creates a 
 
 ## `validate`
 
-With XLSX input, this command converts each populated worksheet into a BFF JSON collection, validates its records, and writes valid collections to the output directory. Unused sheets may be empty or absent. At least one selected sheet must contain data. With JSON input, it validates the existing collections without rewriting them.
+XLSX: populate at least one selected sheet. Each valid sheet becomes a BFF JSON collection. Unused sheets may be empty or absent. JSON: validate existing collections without rewriting them.
 
 Export the packaged template:
 
@@ -54,7 +54,7 @@ Exercise the installed converter, schema validator, and standalone browser using
 bfftools demo
 ```
 
-The default destination is a new `bff-tools-demo/` directory. Use `--output-dir DIR` to select another path or `--no-browser` to generate only BFF. The command requires no external annotation resources because it does not rerun annotation; it is an onboarding example, not a raw-VCF integration test.
+The demo needs no external resources. Use `--output-dir DIR` instead of the default `bff-tools-demo/` or `--no-browser` for BFF only.
 
 ## `browser`
 
@@ -96,16 +96,16 @@ Pass `--data-dir DIR` instead of exporting the environment variable, or use `--p
 
 ## `test` (development)
 
-Developers and bundle maintainers can run the packaged **compact** annotation integration test against the selected external bundle:
+Run the [packaged annotation test](../getting-started/annotation-data#packaged-integration-test) against the selected bundle:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools test
 ```
 
-The command annotates the packaged chromosome 1 1000 Genomes fixture, validates the resulting BFF, and compares all records semantically with the versioned reference output. It does **not** run the external CINECA chromosome 22 fixture. It is a development and bundle check, not a required user workflow. Use `--data-dir DIR` instead of the environment variable, `--threads N` for annotation, or `--output-dir DIR` to retain the generated project. Add `--verbose` for detailed pipeline output or `--no-color` for plain stage labels.
+Options: `--data-dir DIR` for the bundle, `--threads N` for annotation, `--output-dir DIR` to keep results, `--verbose` for pipeline details and `--no-color` for plain logs.
 
-The release-scale chromosome 22 procedure uses the regular `bfftools vcf` and `bfftools validate` commands plus the installed `bfftools compare` command. Do not use plain `diff` or compare compressed-file checksums for this parity gate. See [Full CINECA Release Fixture](./validation-and-reproducibility#full-cineca-release-fixture).
+This tests chromosome 1, not the [Full CINECA Release Fixture](./validation-and-reproducibility#full-cineca-release-fixture).
 
 ## `compare`
 
@@ -189,7 +189,3 @@ For finer-grained diagnostics on a short file, combine `--verbose` with a smalle
 - validation issues exit nonzero unless `--ignore-validation` was explicitly supplied;
 - a VCF without a usable SnpEff ANN header exits nonzero with instructions to annotate it;
 - stage failures name the generated log file to inspect.
-
-## Removed Commands
-
-The former `load` and `full` commands were retired in `2.0.13`. Data preparation remains in `bfftools`; database deployment remains independent. See [MongoDB Import](./mongodb) for the preserved indexing and loading procedure.

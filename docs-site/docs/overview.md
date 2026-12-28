@@ -20,18 +20,7 @@ Run the [packaged demo](getting-started/quick-start.md) without external resourc
   <figcaption>BFFtools produces the files on the left. The Beacon implementation on the right determines how to store and serve them.</figcaption>
 </figure>
 
-## Core Commands
-
-| Command | Use it for |
-|---|---|
-| `bfftools doctor` | Check installed capabilities and annotation-resource readiness without running a pipeline |
-| `bfftools demo` | Verify an installation and inspect generated BFF without external annotation resources |
-| `bfftools validate` | Build and validate BFF metadata from XLSX, or validate existing BFF JSON |
-| `bfftools vcf` | Convert a VCF or VCF.gz file into BFF `genomicVariations` |
-| `bfftools tsv` | Convert supported SNP-array text data through VCF into BFF |
-| `bfftools browser` | Inspect an existing `genomicVariations` collection locally without running annotation again |
-
-Raw VCF and SNP-array workflows require the [full annotation data](getting-started/annotation-data.md) to add ANN, dbNSFP, ClinVar, and COSMIC fields before conversion. Annotation is enabled by default. Use `--no-annotate` only for a VCF that already contains a compatible SnpEff `ANN` header and annotations.
+Raw VCFs and SNP arrays require [annotation data](getting-started/annotation-data.md). For a biallelic VCF with compatible SnpEff `ANN` headers and annotations, use `--no-annotate`.
 
 ## Working with BFF
 

@@ -16,7 +16,7 @@ bff/
 └── runs.json
 ```
 
-Keys are sorted and formatting is deterministic. The collections reproduce the former Perl validator output byte-for-byte.
+JSON keys are sorted for deterministic output.
 
 ## VCF Conversion
 
@@ -36,7 +36,7 @@ cohort-bff/
     └── run_browser.log
 ```
 
-The optional [variant browser](../workflows/variant-browser) writes a summary and offline viewer to `index.html`. Select `variants.sqlite` to load the table. The SQLite database includes every record, not just panel matches. The pipeline also records the counts in `run_browser.log`.
+The optional [browser](../workflows/variant-browser) uses `index.html` and `variants.sqlite` for all records, not just panel matches. Counts are recorded in `run_browser.log`.
 
 Annotation-enabled runs also retain normalization and annotation intermediates in `vcf/`.
 
@@ -44,7 +44,7 @@ Annotation-enabled runs also retain normalization and annotation intermediates i
 
 This is a compressed JSON array formatted with one BFF record per line. The layout allows `bfftools validate --gv-vcf` and the standalone report generator to process large collections incrementally.
 
-With `--jsonl` or `jsonl: true`, the converter instead writes `genomicVariationsVcf.jsonl.gz`. Each line is an independent JSON document, without surrounding array delimiters or trailing commas. This format is convenient for streaming imports; the standard JSON array remains the default for interoperability.
+`--jsonl` or `jsonl: true` writes `genomicVariationsVcf.jsonl.gz` instead: one JSON document per line, without array delimiters or trailing commas.
 
 Records may contain:
 

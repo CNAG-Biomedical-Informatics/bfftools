@@ -5,20 +5,6 @@ description: Practical answers for installing bfftools, correcting Beacon metada
 
 When a pipeline fails, keep the log file named in the error message and the generated stage script before changing your input or configuration.
 
-## Command Guide
-
-| Starting data | Command | Result |
-|---|---|---|
-| XLSX metadata | `bfftools validate -i metadata.xlsx -o bff` | Validated BFF JSON collections |
-| Existing BFF JSON | `bfftools validate -i individuals.json biosamples.json` | Validation report only |
-| Raw VCF or VCF.gz | `bfftools vcf -i input.vcf.gz` | Annotated BFF genomic variations |
-| VCF with compatible SnpEff ANN data | `bfftools vcf -i input.vcf.gz --no-annotate` | BFF genomic variations |
-| SNP-array TSV/TXT | `bfftools tsv -i input.txt.gz` | BFF genomic variations |
-| Generated genomic BFF | `bfftools validate -i genomicVariationsVcf.json.gz --gv-vcf` | Validation report only |
-| Generated genomic BFF | `bfftools browser -i genomicVariationsVcf.json.gz` | Offline variant browser |
-| External annotation bundle | `bfftools install-resources` | Verified local resources |
-| Installation or resource diagnosis | `bfftools doctor --genome NAME` | Capability report and actionable fixes |
-
 ## Installation and Annotation
 
 <details>
@@ -315,7 +301,7 @@ Do not concatenate completed JSON arrays with plain `cat`. Import chromosome out
 <details>
 <summary>What performance should I expect?</summary>
 
-Conversion time scales with records, annotations, sample count, compression, and storage speed. On a 6-core ARM64 workstation, the CINECA chr22 run with LegacyVariation and the earlier panel-only report covering normalization, SnpEff, dbNSFP, ClinVar and COSMIC annotation, VCF-to-BFF conversion, and browser generation completed in 13 minutes 52 seconds. It normalized 1,103,547 source records into 1,110,240 records, produced 1,109,368 BFF records for 2,504 samples, and selected 14,305 panel-matched variants for the report.
+Conversion time scales with records, annotations, sample count, compression, and storage speed. With BFFtools 2.0.13 on a 6-core ARM64 workstation, the CINECA chr22 run with LegacyVariation and the earlier panel-only report covering normalization, SnpEff, dbNSFP, ClinVar and COSMIC annotation, VCF-to-BFF conversion, and browser generation completed in 13 minutes 52 seconds. It normalized 1,103,547 source records into 1,110,240 records, produced 1,109,368 BFF records for 2,504 samples, and selected 14,305 panel-matched variants for the report.
 
 Measured separately, conversion of the already annotated VCF took 1 minute 47 seconds with about 20 MB peak RAM. That VCF uses `FORMAT=GT`; multi-field sample values such as `GT:DP:AD` require additional parsing and may take longer. Browser generation took 44 seconds with about 22 MB peak RAM. Those timings do not include VRS normalization or the current full-collection SQLite browser.
 
@@ -363,9 +349,9 @@ Confirm each implementation's current storage and ingestion requirements before 
 </details>
 
 <details>
-<summary>Where did bff-browser, bff-portal, and bff-queue go?</summary>
+<summary>What was BFFtools called before?</summary>
 
-Use `bfftools vcf --browser` during conversion or `bfftools browser` with an existing BFF file. The older Flask `bff-browser`, MongoDB-backed `bff-portal`, and workstation `bff-queue` were retired so the project can focus on data beaconization. Use an HPC scheduler or an external workflow manager for job orchestration.
+The project began as Beacon 2 Reference Implementation Tools (`beacon2-ri-tools`), became Beacon v2 CBI Tools (`beacon2-cbi-tools`) and is now BFFtools.
 
 </details>
 

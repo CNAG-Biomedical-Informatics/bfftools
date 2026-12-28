@@ -9,8 +9,6 @@ title: Install
 | Workstation or server | [Docker](docker) | Reproducible dependencies and the shortest setup when Docker is available |
 | Managed host or module stack | [From source](from-source) | Direct control over Python, Java, bcftools, and scheduler modules |
 
-Containerized execution is the primary route for HPC and shared infrastructure. It keeps the application reproducible while the large, frequently reused biological databases remain on high-throughput shared storage.
-
 ## Install from PyPI
 
 Create an isolated Python environment and install the published package:
@@ -24,23 +22,14 @@ bfftools --version
 bfftools doctor
 ```
 
-Before installing external annotation data, `doctor` should finish with `CORE READY (annotation not configured)`. This is a successful result: metadata validation, compatible pre-annotated VCF conversion, and standalone browser generation are available.
+`CORE READY (annotation not configured)` means you can validate metadata, convert compatible pre-annotated VCFs and build browsers. The package includes schemas, templates and panels.
 
-The PyPI package provides the Python application, bundle installer, default annotation-resource layout, schemas, templates, panels, and browser assets. It does not contain the large external annotation bundle. Metadata validation and conversion of a compatible pre-annotated VCF can run immediately; raw VCF and TSV workflows also require the annotation layer described below.
-
-Install and select that bundle without editing anything under `site-packages`:
+Raw VCFs and SNP arrays also require the [annotation bundle](annotation-data). Reserve at least 200 GB before installing it:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools install-resources
 ```
-
-## Two Installation Layers
-
-1. Install the application from PyPI, Docker, Apptainer, or source.
-2. Prepare the [annotation data](annotation-data) used by most real-world VCF workflows and export `BFF_TOOLS_DATA`.
-
-Metadata validation can run after layer 1. Raw VCF and TSV conversion requires both layers. A VCF with a compatible SnpEff `ANN` header can skip re-annotation with `--no-annotate` and still use the same converter.
 
 ## Supported Platforms
 
@@ -52,15 +41,8 @@ Metadata validation can run after layer 1. Raw VCF and TSV conversion requires b
 
 ## Verify the Application
 
-Run these checks after installation:
-
 ```bash
-bfftools --version
-bfftools doctor
-bfftools validate --help
-bfftools vcf --help
-bfftools install-resources --help
 bfftools demo
 ```
 
-The doctor verifies packaged assets and reports readiness by capability without running a pipeline. The demo then exercises conversion, schema validation, and browser generation without the external bundle. After preparing annotation data, run `bfftools doctor --genome NAME` and process a small representative raw VCF with the production configuration before starting a cohort-scale run. Project and bundle maintainers can additionally run the [packaged compact integration test](annotation-data#packaged-integration-test).
+The [demo](quick-start#2-run-the-packaged-demo) runs conversion, validation and browser generation without external data. For annotation, check `bfftools doctor --genome NAME` and try a small raw VCF before processing a cohort.

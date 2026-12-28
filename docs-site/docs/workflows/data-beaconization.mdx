@@ -72,7 +72,7 @@ bfftools validate -i metadata.xlsx -o bff
 ```
 
 :::tip[Starting from an existing spreadsheet or clinical format?]
-The workbook above is designed for metadata already arranged in Beacon entity worksheets. For a regular Excel table, export the relevant worksheet as CSV and use [Convert-Pheno](https://github.com/CNAG-Biomedical-Informatics/convert-pheno) to map its columns to BFF. Convert-Pheno also supports sources such as REDCap, OMOP CDM, Phenopackets v2, FHIR, and CDISC. Validate the generated BFF collections with `bfftools validate` before loading them into a Beacon.
+For a flat Excel table, export the sheet as CSV and map its columns with [Convert-Pheno](https://github.com/CNAG-Biomedical-Informatics/convert-pheno). It also supports REDCap, OMOP CDM, Phenopackets v2, FHIR and CDISC. Check the resulting BFF with `bfftools validate`.
 :::
 
 ```text title="Successful metadata validation"
@@ -111,7 +111,7 @@ Each valid worksheet becomes a deterministic BFF JSON collection in the output d
 
 ### Diagnose a Failed Workbook Row
 
-The report names the collection, the actual workbook row, and the path in the generated JSON. It is normal to validate repeatedly while mapping a local data model.
+Errors identify the collection, workbook row and JSON path.
 
 <details>
 <summary>The ontology identifier is not a CURIE</summary>
@@ -166,13 +166,13 @@ bfftools vcf \
   -o cohort-bff
 ```
 
-This normalizes the VCF and applies SnpEff, dbNSFP, ClinVar, and COSMIC resources before the production converter maps common fields, genotypes, ANN consequences, prediction data, and clinical interpretations.
+This normalizes the VCF and adds SnpEff, dbNSFP, ClinVar and COSMIC annotations.
 
 `--dataset-id` must identify the same dataset represented in `datasets.json` and referenced by the connected metadata. For multi-sample VCFs, sample names become `biosampleId` values in `caseLevelData`; verify that they match your biosample identifiers.
 
-The production mapping targets DNA-sequencing SNVs and nucleotide insertions/deletions from single-sample or multi-sample VCFs. Symbolic structural and copy-number alleles are currently skipped; see [Supported Data](../reference/supported-data) before processing an SV-focused callset.
+Single- and multi-sample SNVs and nucleotide indels are supported. Symbolic structural and copy-number alleles are [skipped](../reference/supported-data).
 
-The full stdout lists the arguments, resolved configuration, and input parameters. A successful compact run ends with:
+A successful run ends with:
 
 ```text title="Successful VCF conversion (stdout excerpt)"
 Starting BFFtools
@@ -207,15 +207,7 @@ bfftools vcf \
 This option skips bcftools normalization as well as annotation. The input must already contain **one ALT allele per record**. Split multiallelic records before conversion; otherwise genotype allele indexes and allele-specific annotations cannot be mapped reliably.
 :::
 
-:::info[CINECA chr22 benchmark (2.0.13)]
-These measurements used LegacyVariation and the earlier panel-only HTML report. They do not measure VRS normalization or SQLite indexing.
-
-On a 6-core ARM64 Linux workstation, an end-to-end run completed in **13 minutes 52 seconds**. It normalized 1,103,547 source records into 1,110,240 records, applied SnpEff, dbNSFP, ClinVar, and COSMIC annotations, produced 1,109,368 BFF records for 2,504 samples, and generated a standalone report containing 14,305 panel-matched variants.
-
-Measured separately on the same workstation, the single-process converter processed the already annotated VCF in **1 minute 47 seconds** with about **20 MB peak RAM**. That VCF uses `FORMAT=GT`; multi-field sample values such as `GT:DP:AD` require additional parsing and may take longer. Browser generation took **44 seconds** with about **22 MB peak RAM**. These are observed timings rather than hardware-independent guarantees; CPU, storage, compression, reference versions, and annotation settings materially affect runtime.
-:::
-
-Resource versions materially affect output and must be recorded with every annotation-enabled run. Complete setup and the packaged compact integration test are documented under [Annotation Data](../getting-started/annotation-data).
+Record [annotation database versions](../getting-started/annotation-data) with each run.
 
 ### Diagnose a Failed VCF Run
 
@@ -315,7 +307,7 @@ bfftools vcf -i cohort.vcf.gz \
   --browser -o cohort-bff-browser
 ```
 
-Open `browser/index.html`, choose **Open database** and select the adjacent `variants.sqlite`. Search for a gene symbol or region, then select a row to compare its annotations, sample calls and underlying BFF. Closing the inspector preserves the filters and page.
+Open `browser/index.html`, choose **Open database** and select `variants.sqlite`. Search for a gene or region and select a row to inspect the record.
 
 <figure>
   <a href={useBaseUrl('/img/bff-variant-detail-inspector.png')}>

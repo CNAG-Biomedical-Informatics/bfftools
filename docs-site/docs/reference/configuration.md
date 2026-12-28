@@ -2,23 +2,21 @@
 title: Configuration
 ---
 
-Configuration is split between optional workflow parameters and the external annotation-resource layout. The standard layout is packaged with the application, while the large data itself remains outside the Python package.
-
 ### Parameter file (`-p`, `--param`)
 
-**Optional.** Stores run choices such as assembly, dataset ID, annotation, browser output, and output prefix. Use it when preserving a run profile is more convenient than repeating CLI options.
+Save run settings such as assembly, dataset ID and output directory in YAML.
 
 ### Annotation data root (`BFF_TOOLS_DATA`)
 
-**Required for the standard raw VCF and TSV annotation workflow.** Points to the extracted external bundle. The driver resolves it once, expands `~`, converts it to an absolute path, validates the selected resources, and records the resolved paths in `log.json`.
+For standard raw VCF and TSV runs, point this to the extracted bundle. BFFtools expands `~`, checks the resources and records absolute paths in `log.json`.
 
 ### Annotation configuration (`-c`, `--config`)
 
-**Optional override.** Stores a nonstandard mapping for Java, bcftools, FASTA, SnpEff/SnpSift, and annotation databases. Most users of the maintained bundle do not need this file.
+Use only for custom executable or database paths.
 
 ## Parameters
 
-Parameter YAML is optional. This example can be saved as `cohort.yaml` and passed with `-p cohort.yaml`:
+Save as `cohort.yaml` and pass `-p cohort.yaml`:
 
 ```yaml
 genome: hg38
@@ -112,4 +110,4 @@ Without `-o`, the default prefix `beacon` receives a unique run identifier. An e
 
 ## Legacy MongoDB Keys
 
-Commented `mongoimport`, `mongostat`, `mongodburi`, and `mongosh` examples remain in repository configurations only as migration references. They are not read by the current application and will disappear after the compatibility period. MongoDB tools are installed separately.
+BFFtools ignores the commented MongoDB settings in older configurations. Install [MongoDB tools](mongodb) separately.

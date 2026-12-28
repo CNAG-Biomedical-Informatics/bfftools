@@ -5,11 +5,7 @@ description: Explore BFF genomic variations locally, filter by gene or biosample
 
 import useBaseUrl from '@docusaurus/useBaseUrl';
 
-The BFFtools Browser indexes **all variants** from a BFFtools `genomicVariations` file, including LOW and MODIFIER annotations. It runs locally without a web server. The SQLite database is a review copy, not the database for a Beacon API.
-
-:::note[Version 2.3.0]
-The SQLite browser replaces the panel-only HTML report from 2.0.13. You can build it from an existing BFF file without rerunning annotation.
-:::
+The browser indexes **all variants**, including LOW and MODIFIER, and runs locally without a server. Its SQLite file is for review, not for serving a Beacon API.
 
 ## Open a collection
 
@@ -21,9 +17,9 @@ For a larger example, download the [CINECA chromosome 22 BFF](https://drive.goog
 bfftools browser -i genomicVariationsVcf.json.gz -o browser
 ```
 
-The command also accepts uncompressed JSON and JSON Lines (`.jsonl` or `.jsonl.gz`) written by BFFtools. It reads the collection once. You do not need the VCF, the annotation bundle or a new annotation run.
+The browser reads plain or gzipped BFFtools JSON and JSON Lines (`.jsonl`) without the original VCF or annotation bundle.
 
-For a new conversion, add `--browser` to `bfftools vcf` or `bfftools tsv`, or set `browser: true` in the [parameter file](../reference/configuration). The browser is optional and disabled by default for these commands.
+To include the browser during conversion, add `--browser` to `bfftools vcf` or `bfftools tsv`, or set `browser: true` in [YAML](../reference/configuration).
 
 <figure>
   <a href={useBaseUrl('/img/bff-genomic-variations-browser.png')}>
@@ -34,7 +30,7 @@ For a new conversion, add `--browser` to `bfftools vcf` or `bfftools tsv`, or se
 
 ## Find variants
 
-In the search box above the table, type `OR4F5` for the packaged demo or `CHEK2` for the chromosome 22 example. Press **Enter** or choose a suggestion. Gene symbols are case-insensitive. The search matches every annotated gene. The **Gene** column shows the gene associated with the highest impact, so a matching variant can display a different gene.
+Search for `OR4F5` (demo) or `CHEK2` (chr22). Press **Enter** or choose a suggestion. Search covers all annotated genes regardless of case, but **Gene** shows only the highest-impact gene.
 
 You can also search by rsID, ClinVar ID, variant identifier or a **1-based** interval such as `22:17000000-18000000`. The table uses the original VCF position. A normalized VRS interval may differ from that position.
 
@@ -49,7 +45,11 @@ The histogram shows the number of records in each interval of the selected chrom
 
 The buttons above the histogram toggle filters while keeping the selected biosample. **All variants** clears every filter. The impact shown is the highest reported for the variant. Choose an individual gene panel to include matches at **any** impact, then narrow the results with the impact filter.
 
-Under **Filters**, enter a biosample ID to restrict the table to variants with a recorded call for that sample. These IDs come from `caseLevelData`, not a separate `biosamples` collection. Without a biosample filter, a genotype matches when at least one call has that genotype. Use **Has ClinVar ID** to require an identifier independently of the classification. A maximum gnomAD frequency excludes missing values unless **Include missing AF** is selected.
+Under **Filters**:
+
+- **Biosample** matches calls in `caseLevelData`, not the `biosamples` collection. Without a selected sample, any matching call satisfies a genotype filter.
+- **Has ClinVar ID** matches any classification.
+- A maximum gnomAD frequency excludes missing values unless you select **Include missing AF**.
 
 ## Use your own panel
 

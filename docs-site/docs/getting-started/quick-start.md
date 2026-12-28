@@ -4,8 +4,6 @@ title: Quick Start
 
 Build and validate BFF metadata, process raw or compatibly annotated VCFs, and convert supported SNP-array input.
 
-The examples use [BFFtools 2.3.0](installation). The `bff-tools` compatibility command accepts the same options.
-
 ## Which Command Do I Need?
 
 | Starting data | Command | Result |
@@ -29,6 +27,10 @@ The toolkit prepares research data and annotations. It is not a medical device a
 :::
 
 ## 1. Check the Command
+
+:::note[Command name]
+[BFFtools 2.3.0](installation) uses `bfftools`. The alias `bff-tools` accepts the same options.
+:::
 
 ```bash
 bfftools --version

@@ -2,8 +2,6 @@
 title: Install
 ---
 
-The BFFtools command is `bfftools`. The alias `bff-tools` accepts the same options.
-
 | Environment | Recommended path | Why |
 |---|---|---|
 | Python environment | [PyPI](https://pypi.org/project/bfftools/) | Smallest installation for validation, pre-annotated VCF conversion, and standalone report generation |

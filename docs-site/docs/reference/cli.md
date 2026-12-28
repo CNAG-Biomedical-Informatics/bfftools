@@ -6,8 +6,6 @@ title: CLI
 bfftools {validate,vcf,tsv,browser,demo,doctor,install-resources,test,compare} [options]
 ```
 
-`bff-tools` remains an alias for `bfftools`. Both accept the same commands and options.
-
 Run `bfftools <command> --help` for the installed version. Conversion creates a new project directory and never overwrites an existing one.
 
 ## `validate`

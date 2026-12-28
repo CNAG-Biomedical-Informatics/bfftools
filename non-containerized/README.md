@@ -48,7 +48,7 @@ python3 -m pip install .
 bfftools --version
 ```
 
-Both `bin/bfftools` and `bin/bff-tools` run directly from a checkout. The installed commands use the same entry point.
+To run directly from a checkout, use `bin/bfftools`.
 
 ## 3. Validate Metadata
 

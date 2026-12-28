@@ -24,7 +24,7 @@ A [raw file](./uk1.tsv) with phenoclinic data was gently donated to us from our 
 * `current/bff/*.json` - Collections generated from that workbook (OUTPUT).
 * `Beacon-v2-Models_CINECA_UK1.xlsx` and `bff` - Compatibility aliases into `current`.
 
-The [original workbook preparation scripts](https://github.com/CNAG-Biomedical-Informatics/bfftools/tree/v2.3.0/CINECA_synthetic_cohort_EUROPE_UK1/scripts) are specific to the column layout of `uk1.tsv`.
+The [original workbook preparation scripts](https://github.com/CNAG-Biomedical-Informatics/bfftools/tree/0ddabd1f6116af8a3a41ca8067e053831b6322df/CINECA_synthetic_cohort_EUROPE_UK1/scripts) are specific to the column layout of `uk1.tsv`.
 
 ### Schema versions
 

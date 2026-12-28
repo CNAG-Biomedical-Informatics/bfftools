@@ -2,11 +2,7 @@
 title: Install
 ---
 
-**BFFtools** provides the `bfftools` command. Existing scripts can keep using `bff-tools`.
-
-:::note[Upgrading from 2.0.13]
-Install `bfftools` in a fresh environment. It shares the `bff_tools` module and `bff-tools` launcher with `beacon2-cbi-tools`. An extracted r3 bundle still works. For new downloads, use the 2.3.0 installer, which checks the renamed parts with SHA-256.
-:::
+The BFFtools command is `bfftools`. The alias `bff-tools` accepts the same options.
 
 | Environment | Recommended path | Why |
 |---|---|---|

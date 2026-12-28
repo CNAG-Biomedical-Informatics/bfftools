@@ -29,7 +29,7 @@
 
 ## Quick start
 
-Install [BFFtools 2.3.0 from PyPI](https://pypi.org/project/bfftools/) with Python 3.10 to 3.14:
+Install [BFFtools 2.3.0 from PyPI](https://pypi.org/project/bfftools/) in a new Python 3.10 to 3.14 environment:
 
 ```bash
 python3 -m venv .venv
@@ -45,8 +45,6 @@ Open `bff-tools-demo/browser/index.html` and select the adjacent `variants.sqlit
 [Docker, Apptainer and HPC](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/installation/) &middot;
 [CLI reference](https://cnag-biomedical-informatics.github.io/bfftools/docs/reference/cli/)
 
-Upgrading from `beacon2-cbi-tools`? Use a fresh environment. Existing scripts can still call `bff-tools`. For Beacon 2.0.0 validation, use `--schema-version 2.0.0`.
-
 ## Supported inputs
 
 In BFFtools, **Beacon metadata** refers to six [Beacon v2 entities](https://docs.genomebeacons.org/models/):
@@ -61,6 +59,7 @@ Variants go into a separate collection, `genomicVariations`.
 | SNP-array TSV or TXT | `bfftools tsv` | VCF and BFF genomic variations |
 | BFF genomic variations | `bfftools browser` | [Offline variant browser](https://cnag-biomedical-informatics.github.io/bfftools/docs/workflows/variant-browser/) |
 
+For Beacon 2.0.0 validation, use `bfftools validate --schema-version 2.0.0`.
 Raw VCF and SNP-array inputs require the [annotation data](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/).
 VCF and TSV conversion produces VRS Alleles by default. For older deployments, use `--variation-format legacy`.
 

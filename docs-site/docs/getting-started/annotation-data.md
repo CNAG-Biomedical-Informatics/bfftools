@@ -32,7 +32,7 @@ Reference databases have their own terms of use. In particular, confirm that you
 | `r2` | 2025-03 | Historical | Added ARM64 support and refreshed annotation tools and databases |
 | `r3` | 2026-07 | Current | Removed obsolete MongoDB utilities while retaining the annotation toolchain |
 
-The [bfftools-data folder on Google Drive](https://drive.google.com/drive/folders/1dGSM-0F-855NjkDCkyIPCYItCF9hragT) contains the current revision. BFFtools 2.3.0 renamed the r3 parts and switched to SHA-256 without changing their contents. An existing r3 installation still works: point `BFF_TOOLS_DATA` at its extracted directory. For new downloads use the 2.3.0 installer, not the MD5-based installer from 2.0.13.
+The [bfftools-data folder on Google Drive](https://drive.google.com/drive/folders/1dGSM-0F-855NjkDCkyIPCYItCF9hragT) contains the current revision. If you already have r3, set `BFF_TOOLS_DATA` to the extracted directory. No new download is needed.
 
 ## Install the Maintained Bundle
 

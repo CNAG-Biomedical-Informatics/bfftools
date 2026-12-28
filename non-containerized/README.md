@@ -16,7 +16,7 @@ Metadata validation and conversion of a compatibly annotated VCF need only Pytho
 
 ## 1. Install the Released Package
 
-When upgrading from `beacon2-cbi-tools`, install `bfftools` in a fresh environment. Both distributions provide the `bff-tools` launcher.
+Install BFFtools in a new Python environment:
 
 ```bash
 python3 -m venv .venv

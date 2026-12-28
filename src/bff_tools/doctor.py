@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import console
-from .browser import TABULATOR_CSS, TABULATOR_JS, TEMPLATE_FILE
+from .browser import PANEL_DIR, REPORT_ASSETS
 from .config import (
     CONFIG_PATH_ENV,
     DATA_ROOT_ENV,
@@ -23,14 +23,13 @@ from .integration import REQUIRED_ASSETS
 from .resource_installer import (
     BUNDLE_REVISION,
     EXPECTED_DIRECTORIES,
-    INSTALL_MARKER,
+    bundle_marker,
 )
 from .validator import ValidatorError, current_schema_version, template_path, validate_schemas
 from .version import VERSION
 
 
 PACKAGE_DIR = Path(__file__).resolve().parent
-PANEL_DIR = PACKAGE_DIR / "panels"
 RUNTIME_ASSETS = (
     PACKAGED_CONFIG_PATH,
     PACKAGE_DIR / "vcf2bff.py",
@@ -38,9 +37,7 @@ RUNTIME_ASSETS = (
     PACKAGE_DIR / "pipeline" / "partial" / "run_tsv2vcf.sh",
 )
 BROWSER_ASSETS = (
-    TEMPLATE_FILE,
-    TABULATOR_CSS,
-    TABULATOR_JS,
+    *REPORT_ASSETS,
     PANEL_DIR / "Invitae_Multi_Cancer.lst",
     PANEL_DIR / "cardiopathy.lst",
     PANEL_DIR / "exome.lst",
@@ -88,18 +85,13 @@ def _command_check(label: str, *commands: str) -> DoctorCheck:
     )
 
 
-def _commands_check(label: str, *commands: str) -> DoctorCheck:
-    resolved = {command: shutil.which(command) for command in commands}
-    missing = [command for command, path in resolved.items() if not path]
-    if missing:
-        return DoctorCheck(
-            "FAIL",
-            label,
-            "not found: " + ", ".join(missing),
-            fix=f"Install {', '.join(missing)} and ensure it is available on PATH.",
-        )
-    detail = ", ".join(f"{command} at {resolved[command]}" for command in commands)
-    return DoctorCheck("PASS", label, detail)
+def _sqlite_check() -> DoctorCheck:
+    try:
+        import sqlite3
+    except ImportError:
+        return DoctorCheck("FAIL", "SQLite", "Python was installed without sqlite3",
+                           fix="Use a Python installation with SQLite support.")
+    return DoctorCheck("PASS", "SQLite", sqlite3.sqlite_version)
 
 
 def _compressor_check() -> DoctorCheck:
@@ -165,7 +157,7 @@ def _data_root_from_config(config: dict[str, object]) -> tuple[Path, str, bool]:
 
 def _bundle_check(data_root: Path) -> DoctorCheck:
     missing = [name for name in EXPECTED_DIRECTORIES if not (data_root / name).is_dir()]
-    marker = data_root / INSTALL_MARKER
+    marker = bundle_marker(data_root)
     if not marker.is_file():
         return DoctorCheck(
             "FAIL",
@@ -404,7 +396,7 @@ def run_doctor(
     schemas = _schema_check()
     bash = _command_check("Bash", "bash")
     compression = _compressor_check()
-    filters = _commands_check("Browser filters", "grep", "zgrep")
+    sqlite = _sqlite_check()
 
     core = [
         application,
@@ -422,13 +414,13 @@ def run_doctor(
         schemas,
         bash,
         compression,
-        filters,
+        sqlite,
     ]
     resources, annotation = _annotation_checks(config_file, selected_genome)
     capabilities = [
         _capability("Metadata validation", (metadata, schemas)),
         _capability("Annotated VCF conversion", (runtime, bash, compression)),
-        _capability("Standalone browser", (browser, filters)),
+        _capability("Standalone browser", (browser, sqlite)),
         annotation,
     ]
     integration = _capability("Packaged integration test", (fixtures, annotation))

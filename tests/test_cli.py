@@ -28,7 +28,7 @@ class CliTests(unittest.TestCase):
         result = SimpleNamespace(
             records=15,
             bff_path=Path("demo/vcf/genomicVariationsVcf.json.gz"),
-            browser_path=Path("demo/browser/bff-tools-demo.html"),
+            browser_path=Path("demo/browser/index.html"),
             output_dir=Path("demo"),
         )
         stdout = io.StringIO()
@@ -38,7 +38,23 @@ class CliTests(unittest.TestCase):
         self.assertEqual(status, 0)
         run_demo.assert_called_once_with(Path("demo"), browser=True)
         self.assertIn("Validated 15 BFF", stdout.getvalue())
-        self.assertIn("bff-tools-demo.html", stdout.getvalue())
+        self.assertIn("index.html", stdout.getvalue())
+
+    def test_browser_command_needs_only_an_existing_bff(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir, mock.patch.object(cli, "read_config_file") as config:
+            destination = Path(tmpdir) / "report"
+            args = ["browser", "-i", str(EXPECTED_BFF), "-o", str(destination), "--verbose"]
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(cli.main(args), 0)
+            config.assert_not_called()
+            self.assertIn("1,044 variants", output.getvalue())
+            self.assertIn("variants.sqlite", output.getvalue())
+            self.assertTrue((destination / "index.html").is_file())
+            error = io.StringIO()
+            with contextlib.redirect_stderr(error):
+                self.assertEqual(cli.main(args), 1)
+            self.assertIn("already exists", error.getvalue())
 
     def test_validate_cli_can_self_validate_selected_schema(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -312,23 +328,22 @@ class CliTests(unittest.TestCase):
             "bff_tools.cli.sys.stdout.isatty", return_value=True
         ), mock.patch("bff_tools.cli.threading.Thread", return_value=thread) as factory:
             cli._run_pipeline(
-                runner, "bff2html", debug=0, verbose=False, no_emoji=True
+                runner, "browser", debug=0, verbose=False, no_emoji=True
             )
         factory.assert_called_once()
         thread.start.assert_called_once()
         thread.join.assert_called_once()
-        runner.run_named.assert_called_once_with("bff2html")
+        runner.run_named.assert_called_once_with("browser")
 
     def test_main_runs_selected_pipelines_and_prints_finish_banner(self) -> None:
         param = {
             "annotate": False,
-            "bff2html": True,
+            "browser": True,
             "genome": "hg19",
             "projectdir": "output",
-            "pipeline": {"tsv2vcf": 0, "vcf2bff": 1, "bff2html": 1},
+            "pipeline": {"tsv2vcf": 0, "vcf2bff": 1, "browser": 1},
         }
         runner = mock.Mock()
-        runner.notices = []
         with mock.patch(
             "bff_tools.cli.read_param_file", return_value=param
         ), mock.patch("bff_tools.cli.read_config_file", return_value={}) as config_mock, mock.patch(
@@ -356,7 +371,7 @@ class CliTests(unittest.TestCase):
         runner.prepare.assert_called_once()
         self.assertEqual(
             [call.args[1] for call in run_mock.call_args_list],
-            ["vcf2bff", "bff2html"],
+            ["vcf2bff", "browser"],
         )
         self.assertEqual(status_mock.call_count, 2)
         finish_mock.assert_called_once()
@@ -364,7 +379,7 @@ class CliTests(unittest.TestCase):
     def test_main_reports_pipeline_execution_error(self) -> None:
         param = {
             "annotate": False,
-            "bff2html": False,
+            "browser": False,
             "genome": "hg19",
             "projectdir": "output",
             "pipeline": {},
@@ -460,7 +475,8 @@ class CliTests(unittest.TestCase):
             browser_path = project_dir / "browser"
             self.assertTrue(actual_path.is_file())
             self.assertTrue((project_dir / "log.json").is_file())
-            self.assertEqual(len(list(browser_path.glob("*.html"))), 1)
+            for name in ("index.html", "variants.sqlite", "README.txt", "run_browser.log"):
+                self.assertTrue((browser_path / name).is_file())
 
             comparison = compare_bff_files(EXPECTED_BFF, actual_path)
             self.assertTrue(

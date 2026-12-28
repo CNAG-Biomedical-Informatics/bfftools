@@ -3,45 +3,34 @@ name: Docker build (multi-arch)
 on:
   workflow_dispatch:
     inputs:
-      release_tag:
-        description: Release tag to build (for example, v2.3.0)
+      tag:
+        description: "Existing annotated release tag (for example v2.3.0)"
         required: true
         type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-release
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out selected ref
+      - name: Check out release tag
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Check release version and read build metadata
+      - name: Verify annotated tag, commit and version
         id: build_metadata
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import runpy
-          import subprocess
-          from pathlib import Path
-
-          version = runpy.run_path("src/bff_tools/version.py")["VERSION"]
-          tag = os.environ["RELEASE_TAG"].removeprefix("v")
-          if tag != version:
-              raise SystemExit(
-                  f"release tag {tag!r} does not match project version {version!r}"
-              )
-
-          revision = subprocess.check_output(
-              ["git", "rev-parse", "HEAD"], text=True
-          ).strip()
-          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-              print(f"version={version}", file=output)
-              print(f"revision={revision}", file=output)
-          PY
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: bash .github/scripts/check-release-tag.sh
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3

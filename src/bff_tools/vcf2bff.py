@@ -33,6 +33,7 @@ JSONL_OUTPUT_NAME = "genomicVariationsVcf.jsonl.gz"
 ISAL_COMPRESSLEVEL = 2
 STDLIB_COMPRESSLEVEL = 6
 SPARSE_GT_THRESHOLD = 256
+_CARRIER = re.compile(r"\t([^\t:]*1[^\t]*)")
 
 ANNOTATED_WITH = {
     "toolName": "SnpEff",
@@ -335,123 +336,99 @@ def parse_molecular_attributes(
     }
 
 
+def _zygosity(gt: str) -> dict[str, str]:
+    return {"id": "GENO:" + ZYGOSITY.get(gt, "GENO:00000"), "label": gt}
+
+
+_COMMON_GT = {gt: _zygosity(gt) for gt in ZYGOSITY}
+
+
+def _cached_zygosity(gt: str) -> dict[str, str]:
+    return _COMMON_GT.get(gt) or _zygosity(gt)
+
+
 def map_case_level_data(
     genotypes: Sequence[str] | str,
     sample_ids: Sequence[str],
     format_value: str,
+    *,
+    _reuse_zygosity: bool = False,
 ) -> list[dict[str, Any]]:
-    format_fields = format_value.split(":")
+    if not sample_ids or not genotypes:
+        return []
+    blob = genotypes if isinstance(genotypes, str) else "\t".join(genotypes)
     mapped: list[dict[str, Any]] = []
-    if len(format_fields) == 1:
-        # For GT-only records, iter_bff_records uses split("\t", 9), leaving all
-        # sample genotypes in one tab-delimited string. caseLevelData needs only
-        # samples carrying ALT allele 1, so a sparse row is scanned for "1" and
-        # tabs are counted to recover each carrier's sample index; only that GT
-        # substring is then extracted. This avoids allocating a list containing
-        # every sample GT for every variant. The cursor advances to the next tab,
-        # so 1/1 is emitted once. Rows above SPARSE_GT_THRESHOLD use a full tab
-        # split, and multi-field values such as GT:DP use the general path below.
-        if not sample_ids or not genotypes:
-            return mapped
-        if isinstance(genotypes, str):
-            genotype_blob = genotypes
-            genotype_values = None
-        else:
-            limit = min(len(sample_ids), len(genotypes))
-            if not limit:
-                return mapped
-            if len(genotypes) != limit:
-                genotypes = genotypes[:limit]
-            genotype_values = genotypes
-            genotype_blob = "\t".join(genotype_values)
-        alternate_alleles = genotype_blob.count("1")
-        if not alternate_alleles:
-            return mapped
-
-        append = mapped.append
-        get_zygosity = ZYGOSITY.get
-        if alternate_alleles <= SPARSE_GT_THRESHOLD:
-            cursor = 0
-            sample_index = 0
-            while True:
-                position = genotype_blob.find("1", cursor)
-                if position < 0:
-                    break
-                sample_index += genotype_blob.count("\t", cursor, position)
-                if sample_index >= len(sample_ids):
-                    break
-                field_end = genotype_blob.find("\t", position)
-                if genotype_values is None:
-                    separator = genotype_blob.rfind("\t", cursor, position)
-                    field_start = cursor if separator < 0 else separator + 1
-                    genotype = genotype_blob[
-                        field_start : field_end if field_end >= 0 else None
-                    ]
-                else:
-                    genotype = genotype_values[sample_index]
-                ontology = get_zygosity(genotype, "GENO:00000")
-                append(
-                    {
-                        "biosampleId": sample_ids[sample_index],
-                        "zygosity": {
-                            "id": f"GENO:{ontology}",
-                            "label": genotype,
-                        },
-                    }
-                )
-                if field_end < 0:
-                    break
-                cursor = field_end + 1
-                sample_index += 1
-            return mapped
-
-        if genotype_values is None:
-            genotype_values = genotype_blob.split("\t")
-        for sample_id, genotype in zip(sample_ids, genotype_values):
-            if "1" in genotype:
-                ontology = get_zygosity(genotype, "GENO:00000")
-                append(
-                    {
-                        "biosampleId": sample_id,
-                        "zygosity": {
-                            "id": f"GENO:{ontology}",
-                            "label": genotype,
-                        },
-                    }
-                )
+    describe = _cached_zygosity if _reuse_zygosity else _zygosity
+    if ":" not in format_value:
+        # iter_bff_records splits the VCF line only nine times. On sparse GT
+        # rows, scanning the remaining text for "1" and counting tabs is
+        # faster than splitting every sample. Consume the entire GT so 1/1
+        # appears once. A full split wins when many samples carry ALT.
+        count = blob.count("1")
+        if not count:
+            return []
+        if count > SPARSE_GT_THRESHOLD:
+            return [
+                {"biosampleId": name, "zygosity": describe(gt)}
+                for name, gt in zip(sample_ids, blob.split("\t"))
+                if "1" in gt
+            ]
+        cursor = sample_index = 0
+        while (position := blob.find("1", cursor)) != -1:
+            sample_index += blob.count("\t", cursor, position)
+            if sample_index >= len(sample_ids):
+                break
+            end = blob.find("\t", position)
+            start = blob.rfind("\t", 0, position) + 1
+            gt = blob[start : end if end >= 0 else None]
+            mapped.append({"biosampleId": sample_ids[sample_index], "zygosity": describe(gt)})
+            if end < 0:
+                break
+            cursor = end + 1
+            sample_index += 1
         return mapped
 
-    if isinstance(genotypes, str):
-        genotypes = genotypes.split("\t") if genotypes else ()
+    format_fields = format_value.split(":")
+    gt_indexes = [i for i, key in enumerate(format_fields) if key == "GT"]
+    dp_indexes = [i for i, key in enumerate(format_fields) if key == "DP"]
+    gt_index = gt_indexes[0] if gt_indexes else None
+    dp_index = dp_indexes[0] if dp_indexes else None
+    repeated = len(gt_indexes) > 1 or len(dp_indexes) > 1
 
-    gt_indexes = tuple(
-        index for index, field_name in enumerate(format_fields) if field_name == "GT"
-    )
-    dp_indexes = tuple(
-        index for index, field_name in enumerate(format_fields) if field_name == "DP"
-    )
-
-    for sample_id, genotype in zip(sample_ids, genotypes):
-        values = genotype.split(":")
-        if not values or "1" not in values[0]:
-            continue
-        result: dict[str, Any] = {"biosampleId": sample_id}
-
-        gt = None
-        for index in reversed(gt_indexes):
-            if index < len(values) and values[index] != "":
-                gt = values[index]
-                break
-        if perl_truth(gt):
-            ontology = ZYGOSITY.get(gt, "GENO:00000")
-            result["zygosity"] = {"id": f"GENO:{ontology}", "label": gt}
-
-        for index in reversed(dp_indexes):
-            if index < len(values) and values[index] != "":
-                result["depth"] = values[index]
-                break
+    # Include the first sample in the tab-prefixed scan. Only the first
+    # subfield selects a carrier, even for nonstandard FORMAT orders. Split
+    # subfields only for carriers; a "1" in DP or GQ alone is not a call.
+    samples = "\t" + blob
+    sample_index = -1
+    cursor = 0
+    for hit in _CARRIER.finditer(samples):
+        end = hit.end()
+        sample_index += samples.count("\t", cursor, end)
+        cursor = end
+        if sample_index >= len(sample_ids):
+            break
+        values = hit[1].split(":")
+        if repeated:
+            gt = _last_format_value(values, gt_indexes)
+            dp = _last_format_value(values, dp_indexes)
+        else:
+            gt = values[gt_index] if gt_index is not None and gt_index < len(values) else None
+            dp = values[dp_index] if dp_index is not None and dp_index < len(values) else None
+        result: dict[str, Any] = {"biosampleId": sample_ids[sample_index]}
+        if gt and gt != "0":
+            result["zygosity"] = describe(gt)
+        if dp:
+            result["depth"] = dp
         mapped.append(result)
     return mapped
+
+
+def _last_format_value(values: list[str], indexes: list[int]) -> str | None:
+    # For duplicate FORMAT keys the legacy converter uses the last nonempty value.
+    for index in reversed(indexes):
+        if index < len(values) and values[index]:
+            return values[index]
+    return None
 
 
 def map_frequency(info: dict[str, str]) -> list[dict[str, Any]]:
@@ -480,19 +457,13 @@ def map_frequency(info: dict[str, str]) -> list[dict[str, Any]]:
     return result
 
 
-def map_identifiers(
-    variant: dict[str, str], info: dict[str, str], *, legacy: bool = False
-) -> dict[str, Any]:
+def map_identifiers(variant: dict[str, str], info: dict[str, str]) -> dict[str, Any]:
     identifiers: dict[str, Any] = {}
-    if "dbNSFP_clinvar_hgvs" in info:
-        identifiers["genomicHGVSId"] = info["dbNSFP_clinvar_hgvs"]
-    elif "CLINVAR_CLNHGVS" in info:
-        identifiers["genomicHGVSId"] = info["CLINVAR_CLNHGVS"]
-    else:
-        suffix = f":g.{variant['POS']}{variant['REF']}>{variant['ALT']}"
-        genes = info.get("dbNSFP_Ensembl_geneid")
-        gene = genes.split(",", 1)[0] if perl_truth(genes) else None
-        identifiers["genomicHGVSId"] = f"{gene or variant['CHROM']}{suffix}"
+    # The hg19 dbNSFP index uses GRCh37 positions, but dbNSFP_clinvar_hgvs
+    # can still describe GRCh38. Only use the assembly-specific ClinVar VCF.
+    hgvs = info.get("CLINVAR_CLNHGVS")
+    if hgvs and hgvs != ".":
+        identifiers["genomicHGVSId"] = hgvs
 
     for output_key, hgvs_key, ensembl_key in IDENTIFIER_FIELDS:
         hgvs_ids = info[hgvs_key].split(",") if perl_truth(info.get(hgvs_key)) else []
@@ -508,10 +479,10 @@ def map_identifiers(
             continue
         values = [value]
         if source == "ClinVar":
-            # dbNSFP can repeat a Variation ID per transcript. Beacon 2.3
-            # accepts only one ID here; keep distinct IDs as alternatives.
-            if not legacy:
-                values = list(dict.fromkeys(v for v in value.split(",") if v not in ("", ".")))
+            # SnpSift joins dbNSFP rows for different protein consequences.
+            # clinvarVariantId is single-valued in both schemas. Keep all
+            # distinct IDs in variantAlternativeIds without picking a primary.
+            values = list(dict.fromkeys(v for v in value.split(",") if v not in ("", ".")))
             if len(values) == 1:
                 identifiers["clinvarVariantId"] = f"clinvar:{values[0]}"
         for item in values:
@@ -541,16 +512,25 @@ def map_molecular_effect_id(value: str) -> str:
 
 
 def parse_acmg_value(value: str) -> str:
+    # Keep Perl's first-term rule for Beacon's single five-tier value.
+    # A combined ClinVar label is an aggregate, not two independent assertions.
     match = re.search(r"(\w+)[/|,]", value)
     parsed = match.group(1) if match else value
     return parsed.lower().replace("_", " ")
 
 
 def map_variant_level_data(
-    info: dict[str, str], annotated_with: dict[str, Any]
+    info: dict[str, str], annotated_with: dict[str, Any], *, preserve_clinvar: bool = True
 ) -> dict[str, Any]:
+    # Preserve the source strings, including conflicts that have no Beacon enum.
+    # LegacyVariation remains the strict comparison format for historical runs.
+    raw = {}
+    if preserve_clinvar:
+        for field in ("CLINVAR_CLNSIG", "CLINVAR_CLNREVSTAT", "CLINVAR_CLNSIGCONF"):
+            if info.get(field) not in (None, "", "."):
+                raw["_" + field] = info[field]
     if "CLINVAR_CLNDISDB" not in info or "CLINVAR_CLNDN" not in info:
-        return {}
+        return raw
     condition_names = info["CLINVAR_CLNDN"].split("|")
     condition_databases = info["CLINVAR_CLNDISDB"].split("|")
     conditions = {
@@ -565,6 +545,7 @@ def map_variant_level_data(
             "conditionId": condition,
             "category": {"id": "MONDO:0000001", "label": "disease or disorder"},
             "effect": {"id": database, "label": condition},
+            **raw,
         }
         if "CLINVAR_CLNSIG" in info:
             relevance = parse_acmg_value(info["CLINVAR_CLNSIG"])
@@ -576,7 +557,8 @@ def map_variant_level_data(
             interpretation["_CLINVAR_ALLELEID"] = info["CLINVAR_ALLELEID"]
         interpretation["annotatedWith"] = annotated_with
         interpretations.append(interpretation)
-    return {"clinicalInterpretations": interpretations} if interpretations else {}
+    # Without a mapped condition there is no valid interpretation to attach to.
+    return {"clinicalInterpretations": interpretations} if interpretations else raw
 
 
 def map_record(
@@ -596,7 +578,7 @@ def map_record(
     start = position - 1
     contig = canonical_contig_name(variant["CHROM"])
     normalized_variant = {**variant, "CHROM": contig}
-    identifiers = map_identifiers(normalized_variant, info, legacy=variation_format == "legacy")
+    identifiers = map_identifiers(normalized_variant, info)
     record: dict[str, Any] = {
         "_info": {
             "vcf2bff": provenance,
@@ -608,7 +590,8 @@ def map_record(
     frequencies = map_frequency(info)
     if frequencies:
         record["frequencyInPopulations"] = frequencies
-    record["identifiers"] = identifiers
+    if identifiers:
+        record["identifiers"] = identifiers
     record["molecularAttributes"] = molecular_attributes
     record["_position"] = {
         "assemblyId": genome,
@@ -619,16 +602,25 @@ def map_record(
         "refseqId": contig,
     }
     record["variantInternalId"] = variant_internal_id(normalized_variant)
-    variant_level = map_variant_level_data(info, annotated_with)
+    variant_level = map_variant_level_data(
+        info, annotated_with, preserve_clinvar=variation_format != "legacy"
+    )
     if variant_level:
         record["variantLevelData"] = variant_level
     if variation_format == "legacy":
+        # Legacy SequenceLocation requires sequence_id. Keep its historical
+        # fallback local to the location, not as a reported genomic HGVS.
+        location_id = identifiers.get("genomicHGVSId")
+        if not location_id:
+            genes = info.get("dbNSFP_Ensembl_geneid")
+            gene = genes.split(",", 1)[0] if perl_truth(genes) else None
+            location_id = f"{gene or contig}:g.{variant['POS']}{variant['REF']}>{variant['ALT']}"
         record["variation"] = {
             "referenceBases": variant["REF"],
             "alternateBases": variant["ALT"],
             "variantType": info["VT"],
             "location": {
-                "sequence_id": f"HGVSid:{identifiers['genomicHGVSId']}",
+                "sequence_id": f"HGVSid:{location_id}",
                 "type": "SequenceLocation",
                 "interval": {
                     "type": "SequenceInterval",
@@ -687,6 +679,7 @@ def iter_bff_records(
     reference_path: Path | None = None,
     verbose: bool = False,
     progress_every: int = 10_000,
+    _reuse_zygosity: bool = False,
 ) -> Iterator[dict[str, Any]]:
     ann_fields: list[str] = []
     ann_positions: tuple[int, int, int, int] | None = None
@@ -747,7 +740,7 @@ def iter_bff_records(
             format_value = fields[8] if len(fields) > 8 else ""
             genotype_values = fields[9] if len(fields) > 9 else ""
             case_level_data = map_case_level_data(
-                genotype_values, sample_ids, format_value
+                genotype_values, sample_ids, format_value, _reuse_zygosity=_reuse_zygosity
             )
             yield map_record(
                 variant,
@@ -803,6 +796,9 @@ def convert_vcf(
             reference_path=reference_path,
             verbose=verbose,
             progress_every=progress_every,
+            # Only the writer consumes these records immediately. Keep the
+            # public iterator's results independent for callers that edit them.
+            _reuse_zygosity=True,
         ):
             if records and not jsonl:
                 output.write(b",\n")

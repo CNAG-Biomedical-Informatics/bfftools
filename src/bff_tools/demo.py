@@ -10,7 +10,6 @@ from .validator import ValidatorError, validate_inputs
 from .vcf2bff import ConversionError, convert_vcf
 
 
-PANEL_DIR = Path(__file__).with_name("panels")
 DEMO_DATASET_ID = "bff-tools-demo"
 
 
@@ -28,7 +27,7 @@ class DemoResult:
 
 def _write_readme(result: DemoResult) -> None:
     browser_line = (
-        f"- browser/{result.browser_path.name}: standalone variant browser\n"
+        f"- Open browser/{result.browser_path.name} and select browser/variants.sqlite.\n"
         if result.browser_path
         else "- Browser generation was disabled for this run.\n"
     )
@@ -42,7 +41,7 @@ def _write_readme(result: DemoResult) -> None:
         "-------\n"
         f"- vcf/{result.bff_path.name}: {result.records} Beacon Friendly Format records\n"
         f"{browser_line}\n"
-        "Open the HTML file directly in a modern browser. For raw VCF input, "
+        "For raw VCF input, "
         "install the external annotation bundle and use `bfftools vcf`.\n",
         encoding="utf-8",
     )
@@ -76,14 +75,8 @@ def run_demo(output_dir: Path, *, browser: bool = True) -> DemoResult:
 
         browser_path: Path | None = None
         if browser:
-            browser_path = destination / "browser" / "bff-tools-demo.html"
-            generate_browser_report(
-                bff_path,
-                PANEL_DIR,
-                browser_path,
-                project_id=DEMO_DATASET_ID,
-                job_id="packaged-demo",
-            )
+            browser_path = destination / "browser" / "index.html"
+            generate_browser_report(bff_path, browser_path.parent)
         result = DemoResult(destination, bff_path, browser_path, records)
         _write_readme(result)
     except DemoError:

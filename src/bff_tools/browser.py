@@ -1,487 +1,398 @@
+"""Build the offline HTML viewer and its read-only SQLite index in one pass."""
 from __future__ import annotations
 
-import argparse
-import gzip
-import html
+import base64
 import json
 import re
-import shutil
-import subprocess
 import tempfile
-from collections.abc import Iterator
+from collections import Counter
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Iterable
 
 try:
-    import orjson as _orjson
-except ImportError:  # The standard library codec remains fully supported.
-    _orjson = None
+    from isal import igzip as gzip
+except ImportError:  # pragma: no cover - source checkout without the optional accelerator
+    import gzip
 
+from .parity import ParityError, iter_streamed_bff
+from .vcf2bff import json_record_encoder
 
-ASSET_DIR = Path(__file__).with_name("browser_assets")
-TEMPLATE_FILE = ASSET_DIR / "report.html"
-VENDOR_DIR = ASSET_DIR / "vendor"
-TABULATOR_CSS = VENDOR_DIR / "tabulator-6.5.0.min.css"
-TABULATOR_JS = VENDOR_DIR / "tabulator-6.5.0.min.js"
-REPORT_DATA_MARKER = "__REPORT_DATA__"
-ROWS_MARKER = "__BFF_TOOLS_STREAMED_ROWS__"
-LARGE_REPORT_ROWS = 50_000
-LARGE_REPORT_BYTES = 100 * 1024 * 1024
+PANEL_DIR = Path(__file__).with_name("panels")
+ASSETS = Path(__file__).with_name("browser_assets")
+REPORT_ASSETS = tuple(ASSETS / file for file in (
+    "report.html", "report.css", "report.js", "reader.js", "mark.png",
+    "vendor/tabulator-6.5.0.min.css", "vendor/tabulator-6.5.0.min.js",
+    "vendor/wa-sqlite.min.js", "vendor/lucide.svg", "vendor/NOTICE.txt",
+))
 
-COLUMNS = [
-    ("variantInternalId", "Variant"),
-    ("assemblyId", "Assembly"),
-    ("refseqId", "Reference sequence"),
-    ("position", "Position"),
-    ("referenceBases", "Ref"),
-    ("alternateBases", "Alt"),
-    ("QUAL", "QUAL"),
-    ("FILTER", "FILTER"),
-    ("variantType", "Type"),
-    ("genomicHGVSId", "HGVS"),
-    ("geneIds", "Genes"),
-    ("molecularEffects", "Molecular effects"),
-    ("aminoacidChanges", "Amino acid changes"),
-    ("annotationImpact", "Impact"),
-    ("conditionId", "Conditions"),
-    ("dbSNP", "dbSNP"),
-    ("ClinVar", "ClinVar"),
-    ("clinicalRelevance", "Clinical relevance"),
-    ("biosampleId", "Biosamples"),
-]
+# Keep record payloads separate from the small rows used for sorting and paging.
+SCHEMA = """
+PRAGMA page_size=8192;
+PRAGMA journal_mode=OFF;
+PRAGMA synchronous=OFF;
+PRAGMA temp_store=FILE;
+PRAGMA cache_size=-32768;
+PRAGMA application_id=1111901745;
+PRAGMA user_version=1;
+CREATE TABLE meta(info TEXT);
+CREATE TABLE sites(
+    n INTEGER PRIMARY KEY, chr TEXT, pos INTEGER, vid TEXT, gene TEXT, impact INTEGER,
+    consequence TEXT, kind TEXT, sig TEXT, cv TEXT, rs TEXT, carriers INTEGER,
+    hom INTEGER, het INTEGER, qual REAL, filter TEXT, af REAL, block INTEGER, slot INTEGER,
+    ref TEXT, alt TEXT
+);
+CREATE TABLE hits(key TEXT, n INTEGER, PRIMARY KEY(key,n)) WITHOUT ROWID;
+CREATE TABLE payload(block INTEGER PRIMARY KEY, body BLOB);
+CREATE TABLE samples(name TEXT PRIMARY KEY, mask BLOB);
+"""
+GT = {"0/1": 1, "1/0": 1, "0|1": 1, "1|0": 1, "1/1": 2, "1|1": 2}
+SEVERITY = {"HIGH": 4, "MODERATE": 3, "LOW": 2, "MODIFIER": 1}
+MASK_WIDTH = 8192
 
 
 class BrowserError(RuntimeError):
     pass
 
 
-def _decode_json(value: bytes) -> Any:
-    if _orjson is not None:
-        return _orjson.loads(value)
-    return json.loads(value)
-
-
-def _encode_json(value: Any) -> bytes:
-    if _orjson is not None:
-        return _orjson.dumps(value)
-    return json.dumps(
-        value,
-        ensure_ascii=False,
-        separators=(",", ":"),
-    ).encode("utf-8")
-
-
-def iter_bff_variants(path: Path) -> Iterator[dict[str, Any]]:
-    process: subprocess.Popen[bytes] | None = None
-    try:
-        jsonl = path.name.endswith((".jsonl", ".jsonl.gz"))
-        opener = gzip.open if path.suffix == ".gz" else Path.open
-        with opener(path, "rb") as handle:
-            first_token = handle.read(4096).lstrip()[:1]
-            if jsonl and first_token not in (b"", b"{"):
-                raise BrowserError(f"BFF input <{path}> must contain JSON Lines objects")
-            if not jsonl and first_token != b"[":
-                raise BrowserError(f"BFF input <{path}> must contain a JSON array")
-
-        command = "zgrep" if path.suffix == ".gz" else "grep"
-        process = subprocess.Popen(
-            [command, "-F", "-w", "-e", "HIGH", "-e", "MODERATE", "--", str(path)],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        assert process.stdout is not None
-        for raw in process.stdout:
-            encoded = raw.strip()
-            if encoded.endswith(b","):
-                encoded = encoded[:-1].rstrip()
-            item = _decode_json(encoded)
-            if not isinstance(item, dict):
-                raise BrowserError(
-                    f"BFF input <{path}> must use one JSON object per line"
-                )
-            yield item
-
-        assert process.stderr is not None
-        stderr = process.stderr.read().decode("utf-8", errors="replace").strip()
-        returncode = process.wait()
-        if returncode not in (0, 1):
-            detail = stderr or f"{command} exited with status {returncode}"
-            raise BrowserError(f"Cannot filter BFF input <{path}>: {detail}")
-    except OSError as exc:
-        raise BrowserError(f"Cannot read BFF input <{path}>: {exc}") from exc
-    except json.JSONDecodeError as exc:
-        raise BrowserError(f"Cannot parse BFF input <{path}>: {exc}") from exc
-    finally:
-        if process is not None:
-            if process.stdout is not None:
-                process.stdout.close()
-            if process.stderr is not None:
-                process.stderr.close()
-            if process.poll() is None:
-                process.terminate()
-            process.wait()
-
-
 def load_gene_panels(panel_dir: Path) -> dict[str, set[str]]:
     if not panel_dir.is_dir():
         raise BrowserError(f"Gene panel directory does not exist: <{panel_dir}>")
-
-    panels: dict[str, set[str]] = {}
-    for panel_file in sorted(panel_dir.glob("*.lst")):
-        genes = {
-            line.strip()
-            for line in panel_file.read_text(encoding="utf-8", errors="replace").splitlines()
-            if line.strip() and not line.lstrip().startswith("#")
-        }
-        panels[panel_file.stem] = genes
+    panels = {}
+    for path in sorted(panel_dir.glob("*.lst")):
+        genes = set()
+        for i, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+            symbol = line.strip()
+            if not symbol or symbol.startswith("#"):
+                continue
+            if re.search(r"[,;/|\s]", symbol):
+                raise BrowserError(f"Expected one gene symbol per line in {path} at line {i}")
+            genes.add(symbol.upper())
+        if not genes:
+            raise BrowserError(f"Empty gene panel: {path}")
+        panels[path.stem] = genes
     if not panels:
         raise BrowserError(f"No .lst gene panels found in <{panel_dir}>")
     return panels
 
 
-def _list(value: Any) -> list[Any]:
-    return value if isinstance(value, list) else []
-
-
-def _join(values: Iterable[Any]) -> str:
-    result: list[str] = []
+def _gene_candidates(values: Iterable[str]) -> set[str]:
+    # Preserve the report's panel matching for SnpEff intergenic names (A-B).
+    candidates = set()
     for value in values:
-        text = str(value).strip() if value is not None else ""
-        if text and text not in result:
-            result.append(text)
-    return ", ".join(result)
-
-
-def _gene_candidates(values: Iterable[Any]) -> set[str]:
-    candidates: set[str] = set()
-    for value in values:
-        text = str(value).strip() if value is not None else ""
-        if not text:
-            continue
-        for token in re.split(r"[,;/|\s]+", text):
-            if not token:
-                continue
-            candidates.add(token)
-            candidates.update(part for part in token.split("-") if part)
+        for token in re.split(r"[,;/|\s]+", value.upper()):
+            if token and token != ".":
+                candidates.add(token)
+                candidates.update(part for part in token.split("-") if part)
     return candidates
 
 
-def _clinical_interpretations(variant: dict[str, Any]) -> list[dict[str, Any]]:
-    level = variant.get("variantLevelData")
-    if not isinstance(level, dict):
-        return []
-    return [item for item in _list(level.get("clinicalInterpretations")) if isinstance(item, dict)]
+def _external_ids(identifiers: dict, prefix: str) -> list[str]:
+    values = [item["id"] for item in identifiers.get("variantAlternativeIds", [])
+              if item.get("id", "").startswith(prefix + ":")]
+    if prefix == "ClinVar" and identifiers.get("clinvarVariantId"):
+        values.append(identifiers["clinvarVariantId"])
+    # Old BFFs can contain repeated or comma-separated ClinVar IDs.
+    return sorted({part.strip() for value in values for part in value.split(":")[-1].split(",")
+                   if part.strip() not in ("", ".")})
 
 
-def _external_ids(variant: dict[str, Any], prefix: str) -> list[str]:
-    identifiers = variant.get("identifiers")
-    if not isinstance(identifiers, dict):
-        return []
-    result: list[str] = []
-    for item in _list(identifiers.get("variantAlternativeIds")):
-        if not isinstance(item, dict):
-            continue
-        value = str(item.get("id", ""))
-        if value.startswith(prefix + ":"):
-            result.extend(part.strip() for part in value.removeprefix(prefix + ":").split(",") if part.strip())
-    return result
+def _classifications(level: dict) -> list[str]:
+    # Never split an aggregate ClinVar label into independent assertions.
+    labels = set()
+    for item in [level, *level.get("clinicalInterpretations", [])]:
+        label = item.get("_CLINVAR_CLNSIG") or item.get("clinicalRelevance")
+        if label:
+            labels.add(label.lower().replace("_", " "))
+    return sorted(labels)
 
 
 def variant_to_row(variant: dict[str, Any]) -> dict[str, Any]:
-    position = variant.get("_position") if isinstance(variant.get("_position"), dict) else {}
-    variation = variant.get("variation") if isinstance(variant.get("variation"), dict) else {}
-    source = position if variation.get("type") == "Allele" else variation
-    location = variation.get("location") if isinstance(variation.get("location"), dict) else {}
-    interval = location.get("interval") if isinstance(location.get("interval"), dict) else {}
-    start = interval.get("start") if isinstance(interval.get("start"), dict) else {}
-    quality = variant.get("variantQuality") if isinstance(variant.get("variantQuality"), dict) else {}
-    molecular = variant.get("molecularAttributes") if isinstance(variant.get("molecularAttributes"), dict) else {}
-    identifiers = variant.get("identifiers") if isinstance(variant.get("identifiers"), dict) else {}
-
-    effects = [
-        item.get("label", item.get("id", ""))
-        for item in _list(molecular.get("molecularEffects"))
-        if isinstance(item, dict)
-    ]
-    interpretations = _clinical_interpretations(variant)
-    conditions: list[str] = []
-    primary_condition = ""
-    relevance = []
-    for item in interpretations:
-        effect = item.get("effect") if isinstance(item.get("effect"), dict) else {}
-        label = effect.get("label") or effect.get("id")
-        identifier = effect.get("id")
-        if label and identifier and label != identifier:
-            condition = f"{label} ({identifier})"
-        elif label:
-            condition = str(label)
-        else:
-            condition = ""
-        if condition and condition not in conditions:
-            conditions.append(condition)
-            if not primary_condition:
-                primary_condition = str(label)
-        if item.get("clinicalRelevance"):
-            relevance.append(item["clinicalRelevance"])
-
-    biosamples = []
-    for item in _list(variant.get("caseLevelData")):
-        if not isinstance(item, dict):
-            continue
-        sample_id = str(item.get("biosampleId", "")).strip()
-        zygosity = item.get("zygosity") if isinstance(item.get("zygosity"), dict) else {}
-        genotype = str(zygosity.get("label", "")).strip()
-        depth = item.get("depth")
-        if depth is None:
-            depth = item.get("DP")
-        detail = genotype + (f":{depth}" if depth not in (None, "") else "")
-        biosamples.append(f"{sample_id} ({detail})" if sample_id and detail else sample_id or detail)
-
-    genes = _list(molecular.get("geneIds"))
-    impacts = _list(molecular.get("annotationImpact"))
-    row = {
-        "variantInternalId": variant.get("variantInternalId", ""),
-        "assemblyId": position.get("assemblyId", ""),
-        "refseqId": position.get("refseqId", ""),
-        "position": start.get("value", position.get("startInteger", "")),
-        "referenceBases": source.get("referenceBases", ""),
-        "alternateBases": source.get("alternateBases", ""),
-        "QUAL": quality.get("QUAL", ""),
-        "FILTER": quality.get("FILTER", ""),
-        "variantType": source.get("variantType", ""),
-        "genomicHGVSId": identifiers.get("genomicHGVSId", ""),
-        "geneIds": _join(genes),
-        "molecularEffects": _join(effects),
-        "aminoacidChanges": _join(_list(molecular.get("aminoacidChanges"))),
-        "annotationImpact": _join(impacts),
-        "conditionId": _join(conditions),
-        "dbSNP": _join(_external_ids(variant, "dbSNP")),
-        "ClinVar": _join(_external_ids(variant, "ClinVar")),
-        "clinicalRelevance": _join(relevance),
-        "biosampleId": _join(biosamples),
-        "_genes": sorted(_gene_candidates(genes)),
-        "_conditionCount": len(conditions),
-        "_primaryCondition": primary_condition,
-    }
-    row["_pathogenic"] = "pathogenic" in row["clinicalRelevance"].lower()
-    row["_homAlt"] = bool(re.search(r"(?:^|[^0-9])1[/|]1(?:[^0-9]|$)", row["biosampleId"]))
-    return row
-
-
-def iter_report_rows(
-    variants: Iterable[dict[str, Any]],
-    panels: dict[str, set[str]],
-) -> Iterator[dict[str, Any]]:
-    for variant in variants:
-        molecular = (
-            variant.get("molecularAttributes")
-            if isinstance(variant.get("molecularAttributes"), dict)
-            else {}
-        )
-        impacts = {
-            str(impact).strip().upper()
-            for impact in _list(molecular.get("annotationImpact"))
-            if str(impact).strip()
-        }
-        if not impacts.intersection({"HIGH", "MODERATE"}):
-            continue
-        row_genes = _gene_candidates(_list(molecular.get("geneIds")))
-        matched = [name for name, genes in panels.items() if row_genes.intersection(genes)]
-        if not matched:
-            continue
-
-        # Build biosample-heavy display fields only for variants retained in the report.
-        row = variant_to_row(variant)
-        row.pop("_genes")
-        row["_panels"] = matched
-        yield row
-
-
-def _report_payload(
-    *,
-    rows: Any,
-    panels: dict[str, set[str]],
-    panel_counts: dict[str, int],
-    project_id: str,
-    job_id: str,
-    source_name: str,
-    variants: int,
-    pathogenic: int,
-    hom_alt: int,
-    warning: str | None = None,
-) -> dict[str, Any]:
-    summary: dict[str, Any] = {
-        "variants": variants,
-        "panels": sum(1 for count in panel_counts.values() if count),
-        "pathogenic": pathogenic,
-        "homAlt": hom_alt,
-    }
-    if warning:
-        summary["warning"] = warning
-
+    position = variant["_position"]
+    variation = variant["variation"]
+    is_vrs = variation.get("type") == "Allele"
+    # Normalized VRS repeats can extend beyond the original VCF anchor.
+    source = position if is_vrs else variation
+    chrom = position["refseqId"]
+    start = position["startInteger"]
+    if not chrom or not position["assemblyId"] or type(start) is not int or start < 0:
+        raise ValueError("Invalid _position: expected assemblyId, refseqId and a zero-based startInteger")
+    attrs = variant.get("molecularAttributes", {})
+    genes = attrs.get("geneIds", [])
+    impacts = [SEVERITY.get(x, 0) for x in attrs.get("annotationImpact", [])]
+    effects = attrs.get("molecularEffects", [])
+    top = impacts.index(max(impacts)) if impacts else 0
+    identifiers = variant.get("identifiers", {})
     return {
-        "projectId": project_id,
-        "jobId": job_id,
-        "source": source_name,
-        "columns": [{"key": key, "label": label} for key, label in COLUMNS],
-        "rows": rows,
-        "panels": panel_counts,
-        "panelGenes": {name: len(genes) for name, genes in panels.items()},
-        "summary": summary,
+        "id": variant["variantInternalId"], "assembly": position["assemblyId"],
+        "chr": str(chrom), "position": start, "format": "VRS" if is_vrs else "Legacy",
+        "referenceBases": source.get("referenceBases"), "alternateBases": source.get("alternateBases"),
+        "variantType": source.get("variantType", ""),
+        "gene": genes[top] if top < len(genes) else "",
+        "genes": {gene.upper() for gene in genes if gene and gene != "."},
+        "impact": impacts[top] if impacts else 0,
+        "effect": effects[top].get("label", "") if top < len(effects) else "",
+        "clinvar": _external_ids(identifiers, "ClinVar"),
+        "dbsnp": _external_ids(identifiers, "dbSNP"),
+        "clinical": _classifications(variant.get("variantLevelData", {})),
     }
 
 
-def build_report_payload(
-    variants: Iterable[dict[str, Any]],
-    panels: dict[str, set[str]],
-    *,
-    project_id: str,
-    job_id: str,
-    source_name: str,
-) -> dict[str, Any]:
-    selected = list(iter_report_rows(variants, panels))
-    panel_counts = {name: 0 for name in panels}
-    for row in selected:
-        for name in row["_panels"]:
+def _gnomad_max(variant: dict) -> float | None:
+    return max((
+        f["alleleFrequency"] for db in variant.get("frequencyInPopulations", [])
+        if "gnomad" in db.get("source", "").lower() for f in db.get("frequencies", [])
+        if isinstance(f.get("alleleFrequency"), (int, float))
+    ), default=None)
+
+
+def _add_density(db, meta: dict) -> None:
+    meta["density"] = {}
+    for chrom, (lo, hi, _) in meta["contigs"].items():
+        counts = [0] * min(128, hi - lo + 1)
+        for i, count in db.execute(
+            "SELECT ((pos-?) * ?) / ? AS bucket, count(*) FROM sites WHERE chr=? GROUP BY bucket",
+            (lo, len(counts), hi - lo + 1, chrom)
+        ):
+            counts[i] = count
+        meta["density"][chrom] = counts
+
+
+class _SampleIndex:
+    """Transpose calls into one compressed, independently readable mask per sample."""
+
+    def __init__(self, db, staging: Path):
+        db.execute("ATTACH ? AS staging", (str(staging),))
+        db.executescript("""
+            PRAGMA staging.synchronous=OFF;
+            PRAGMA staging.journal_mode=OFF;
+            PRAGMA staging.cache_size=-8192;
+            CREATE TABLE staging.chunks(name TEXT, start INTEGER, body BLOB);
+        """)
+        self.db = db
+        self.masks: dict[str, bytearray] = {}
+        self.start = 0
+
+    def add(self, n: int, calls: list[dict]) -> tuple[int, int]:
+        # A byte per position: 0 absent, 1 heterozygous, 2 homozygous ALT, 3 other.
+        # Spool to disk in chunks, not an in-memory sample x chromosome matrix.
+        i = n - 1 - self.start
+        hom = het = 0
+        for call in calls:
+            name = call.get("biosampleId")
+            gt = GT.get(call.get("zygosity", {}).get("label"), 3)
+            hom += gt == 2
+            het += gt == 1
+            if name:
+                if name not in self.masks:
+                    self.masks[name] = bytearray(MASK_WIDTH)
+                self.masks[name][i] = gt
+        if i + 1 == MASK_WIDTH:
+            self.flush(n)
+        return hom, het
+
+    def flush(self, n: int) -> None:
+        self.db.executemany("INSERT INTO staging.chunks VALUES (?,?,?)", (
+            (name, self.start, gzip.compress(mask[:n - self.start], mtime=0))
+            for name, mask in self.masks.items()
+        ))
+        self.masks.clear()
+        self.start = n
+
+    def finish(self, n: int) -> int:
+        self.flush(n)
+        self.db.execute("CREATE INDEX staging.by_name ON chunks(name,start)")
+        names = self.db.execute("SELECT DISTINCT name FROM staging.chunks")
+        count = 0
+        for (name,) in names:
+            mask = bytearray(n)
+            for start, part in self.db.execute(
+                "SELECT start, body FROM staging.chunks WHERE name=?", (name,)
+            ):
+                unpacked = gzip.decompress(part)
+                mask[start:start + len(unpacked)] = unpacked
+            self.db.execute("INSERT INTO samples VALUES (?,?)", (name, gzip.compress(mask, mtime=0)))
+            count += 1
+        return count
+
+
+def _index_keys(row: dict, panels: dict, counts: Counter, panel_counts: Counter) -> set[str]:
+    keys = {"g:" + name for name in row["genes"]}
+    keys.update("c:" + item for item in row["clinvar"])
+    keys.update("r:" + item.lower() for item in row["dbsnp"])
+    for label in row["clinical"]:
+        if label.startswith("conflicting "):
+            label = "conflicting"
+        elif label in ("likely pathogenic/pathogenic", "likely benign/benign"):
+            label = "/".join(reversed(label.split("/")))
+        keys.add("s:" + label)
+    candidates = _gene_candidates(row["genes"])
+    matched = False
+    for name, panel in panels.items():
+        if not candidates.isdisjoint(panel):
+            keys.add("p:" + name)
             panel_counts[name] += 1
-    return _report_payload(
-        rows=selected,
-        panels=panels,
-        panel_counts=panel_counts,
-        project_id=project_id,
-        job_id=job_id,
-        source_name=source_name,
-        variants=len(selected),
-        pathogenic=sum(1 for row in selected if row["_pathogenic"]),
-        hom_alt=sum(1 for row in selected if row["_homAlt"]),
+            matched = True
+    if row["impact"] >= 3 and matched:
+        keys.add("panel-report")
+        counts["panelReport"] += 1
+    return keys
+
+
+def _build_index(db, source: Path, staging: Path, panels: dict, verbose: bool) -> dict:
+    db.executescript(SCHEMA)
+    samples = _SampleIndex(db, staging)
+    counts, panel_counts = Counter(), Counter()
+    contigs: dict[str, list[int]] = {}
+    meta: dict[str, Any] = {"assembly": "", "format": "", "dataset": "", "source": source.name}
+    encode = json_record_encoder()
+    data = bytearray()
+    block = slot = n = 0
+
+    def flush() -> None:
+        nonlocal block, slot
+        db.execute("INSERT INTO payload VALUES (?,?)", (block, gzip.compress(bytes(data), mtime=0)))
+        data.clear()
+        slot = 0
+        block += 1
+
+    for n, variant in enumerate(iter_streamed_bff(source), 1):
+        try:
+            row = variant_to_row(variant)
+            if n == 1:
+                meta.update(assembly=row["assembly"], format=row["format"],
+                            dataset=variant.get("_info", {}).get("datasetId", ""))
+            elif row["assembly"] != meta["assembly"] or row["format"] != meta["format"]:
+                raise ValueError("Mixed assemblies or variation formats")
+            coord = row["position"] + 1
+            chrom = row["chr"]
+            region = contigs.setdefault(chrom, [coord, coord, 0])
+            region[0], region[1] = min(region[0], coord), max(region[1], coord)
+            region[2] += 1
+            keys = _index_keys(row, panels, counts, panel_counts)
+            db.executemany("INSERT INTO hits VALUES (?,?)", ((key, n) for key in keys))
+            calls = variant.get("caseLevelData", [])
+            hom, het = samples.add(n, calls)
+            counts["clinvar"] += bool(row["clinvar"])
+            counts["high"] += row["impact"] == 4
+            counts["calls"] += len(calls)
+
+            # Fetching one detail decompresses at most 64 small records, or one
+            # large record. Paging and filtering never touch the JSON blocks.
+            raw = encode(variant)
+            if slot and (slot == 64 or len(data) + len(raw) > (1 << 20)):
+                flush()
+            quality = variant.get("variantQuality", {})
+            db.execute("INSERT INTO sites VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+                n, chrom, coord, row["id"], row["gene"], row["impact"], row["effect"],
+                row["variantType"], ", ".join(row["clinical"]), ", ".join(row["clinvar"]),
+                ", ".join(row["dbsnp"]), len(calls), hom, het, quality.get("QUAL"),
+                quality.get("FILTER"), _gnomad_max(variant), block, slot,
+                row["referenceBases"], row["alternateBases"],
+            ))
+            data.extend(raw)
+            data.append(10)
+            slot += 1
+        except (KeyError, TypeError, AttributeError, ValueError, OverflowError) as exc:
+            raise BrowserError(f"Invalid BFFtools genomic variation at record {n}: {exc}") from exc
+        if verbose and not n % 10_000:
+            print(f"Indexed {n:,} variants and {counts['calls']:,} calls", flush=True)
+
+    if slot:
+        flush()
+    if verbose:
+        print(f"Building filters for {n:,} variants", flush=True)
+    db.executescript("""
+        CREATE INDEX locus ON sites(chr,pos);
+        CREATE INDEX by_impact ON sites(impact);
+        CREATE INDEX by_gene ON sites(gene);
+        CREATE INDEX by_carriers ON sites(carriers);
+        CREATE INDEX by_qual ON sites(qual);
+        CREATE INDEX by_type ON sites(kind);
+        CREATE INDEX clinvar ON sites(n) WHERE cv<>'';
+        CREATE INDEX called_hom ON sites(n) WHERE hom>0;
+        CREATE INDEX called_het ON sites(n) WHERE het>0;
+        CREATE INDEX pass ON sites(n) WHERE filter='PASS';
+        CREATE INDEX freq ON sites(af);
+    """)
+    meta.update(total=n, samples=samples.finish(n), counts=counts, contigs=contigs,
+                panels={name: panel_counts[name] for name in panels})
+    # The search example should be a real hit, even for a single-gene file.
+    example = db.execute(
+        "SELECT gene FROM sites WHERE impact>=3 AND gene NOT IN ('', '.') ORDER BY impact DESC LIMIT 1"
+    ).fetchone()
+    if example:
+        meta["exampleGene"] = example[0]
+    _add_density(db, meta)
+    db.execute("INSERT INTO meta VALUES (?)", (json.dumps(meta),))
+    db.commit()
+    return meta
+
+
+def _render(preview: dict) -> str:
+    def read(name: str) -> str:
+        return (ASSETS / name).read_text(encoding="utf-8")
+
+    def for_script(value: Any) -> str:
+        return json.dumps(value).replace("<", "\\u003c")
+
+    html = read("report.html").replace("/* APP */", read("report.js"))
+    html = re.sub(
+        r"\[\[([a-z0-9-]+)\]\]",
+        r"<svg class='icon' aria-hidden='true'><use href='#icon-\1'></use></svg>",
+        html,
     )
-
-
-def _json_for_script(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-
-
-def _render_report_frame(payload: dict[str, Any]) -> str:
-    try:
-        template = TEMPLATE_FILE.read_text(encoding="utf-8")
-        tabulator_css = TABULATOR_CSS.read_text(encoding="utf-8")
-        tabulator_js = TABULATOR_JS.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise BrowserError(f"Cannot read browser template assets: {exc}") from exc
+    worker = read("vendor/wa-sqlite.min.js") + "\n" + read("reader.js")
     return (
-        template.replace("__TABULATOR_CSS__", tabulator_css)
-        .replace("__TABULATOR_JS__", tabulator_js.replace("</script", "<\\/script"))
-        .replace("__PROJECT_ID__", html.escape(str(payload["projectId"])))
-        .replace("__JOB_ID__", html.escape(str(payload["jobId"])))
-        .replace("__SOURCE_FILE__", html.escape(str(payload["source"])))
-    )
-
-
-def render_report(payload: dict[str, Any]) -> str:
-    return _render_report_frame(payload).replace(REPORT_DATA_MARKER, _json_for_script(payload))
-
-
-def _large_report_warning(variants: int, row_bytes: int) -> str | None:
-    if variants < LARGE_REPORT_ROWS and row_bytes < LARGE_REPORT_BYTES:
-        return None
-    size_mib = row_bytes / (1024 * 1024)
-    return (
-        f"The standalone browser contains {variants:,} panel-matched variants "
-        f"({size_mib:.1f} MiB of embedded row data) and may require substantial "
-        "browser memory. Use narrower gene panels or disable bff2html for very "
-        "large cohorts."
+        html.replace("/* TABLE_STYLE */", read("vendor/tabulator-6.5.0.min.css"))
+        .replace("/* STYLE */", read("report.css"))
+        .replace("/* TABLE */", read("vendor/tabulator-6.5.0.min.js").replace("</script", "<\\/script"))
+        .replace("<!-- ICONS -->", read("vendor/lucide.svg"))
+        .replace("__MARK__", base64.b64encode((ASSETS / "mark.png").read_bytes()).decode())
+        .replace("<!-- LICENSES -->", "<!--\n" + read("vendor/NOTICE.txt").replace("--", "- -") + "-->")
+        .replace("__WORKER__", for_script(worker))
+        .replace("__PREVIEW__", for_script(preview))
     )
 
 
 def generate_browser_report(
-    input_path: Path,
-    panel_dir: Path,
-    output_path: Path,
-    *,
-    project_id: str,
-    job_id: str,
+    source: Path, destination: Path, *, panel_dir: Path = PANEL_DIR, verbose: bool = False
 ) -> dict[str, Any]:
-    panels = load_gene_panels(panel_dir)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    panel_counts = {name: 0 for name in panels}
-    variants = pathogenic = hom_alt = 0
-
+    """Publish a complete folder together, never a partial database or stale HTML."""
     try:
-        with tempfile.TemporaryFile(mode="w+b", dir=output_path.parent) as rows_file:
-            rows = iter_report_rows(
-                iter_bff_variants(input_path),
-                panels,
-            )
-            for row in rows:
-                if variants:
-                    rows_file.write(b",")
-                rows_file.write(_encode_json(row).replace(b"</", b"<\\/"))
-                variants += 1
-                pathogenic += int(row["_pathogenic"])
-                hom_alt += int(row["_homAlt"])
-                for name in row["_panels"]:
-                    panel_counts[name] += 1
+        import sqlite3
+    except ImportError as exc:
+        raise BrowserError("The browser requires a Python installation with sqlite3.") from exc
 
-            row_bytes = rows_file.tell()
-            warning = _large_report_warning(variants, row_bytes)
-            payload = _report_payload(
-                rows=ROWS_MARKER,
-                panels=panels,
-                panel_counts=panel_counts,
-                project_id=project_id,
-                job_id=job_id,
-                source_name=input_path.name,
-                variants=variants,
-                pathogenic=pathogenic,
-                hom_alt=hom_alt,
-                warning=warning,
-            )
-            report_json = _json_for_script(payload)
-            quoted_rows_marker = _json_for_script(ROWS_MARKER)
-            json_prefix, json_suffix = report_json.split(quoted_rows_marker, 1)
-            html_prefix, html_suffix = _render_report_frame(payload).split(
-                REPORT_DATA_MARKER, 1
-            )
-
-            rows_file.seek(0)
-            with output_path.open("wb") as output:
-                output.write(html_prefix.encode("utf-8"))
-                output.write(json_prefix.encode("utf-8"))
-                output.write(b"[")
-                shutil.copyfileobj(rows_file, output, length=1024 * 1024)
-                output.write(b"]")
-                output.write(json_suffix.encode("utf-8"))
-                output.write(html_suffix.encode("utf-8"))
-    except OSError as exc:
-        raise BrowserError(f"Cannot write browser report <{output_path}>: {exc}") from exc
-
-    return payload["summary"]
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Generate a standalone BFFtools Browser report")
-    parser.add_argument("-i", "--input", required=True, type=Path)
-    parser.add_argument("--panel-dir", required=True, type=Path)
-    parser.add_argument("--project-id", required=True)
-    parser.add_argument("--job-id", required=True)
-    parser.add_argument("-o", "--output", required=True, type=Path)
-    return parser
-
-
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    if destination.exists():
+        raise BrowserError(f"Browser output already exists: {destination}. Choose a new directory.")
     try:
-        generate_browser_report(
-            args.input,
-            args.panel_dir,
-            args.output,
-            project_id=args.project_id,
-            job_id=args.job_id,
-        )
-    except BrowserError as exc:
-        raise SystemExit(str(exc)) from exc
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+        panels = load_gene_panels(panel_dir)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+            report = Path(tmp) / "browser"
+            report.mkdir()
+            database = report / "variants.sqlite"
+            with closing(sqlite3.connect(database)) as db:
+                meta = _build_index(db, source, Path(tmp) / "staging.sqlite", panels, verbose)
+            preview = dict(meta, filename=database.name, size=database.stat().st_size)
+            (report / "index.html").write_text(_render(preview), encoding="utf-8")
+            (report / "README.txt").write_text(
+                "BFFtools Browser\n================\n\n"
+                "Open index.html in a modern web browser. Choose Open database at the top\n"
+                "right and select variants.sqlite, or drag that file onto the page.\n"
+                "No web server or installation is required. Keep these files together.\n\n"
+                f"Source: {source.name}\nVariants: {meta['total']:,}\n"
+                f"Biosample IDs: {meta['samples']:,}\n\n"
+                "Search by gene symbol, rsID, ClinVar ID, variant ID or region (1-based).\n"
+                "Panel report selects HIGH and MODERATE matches in the indexed panels.\n"
+                "Select a row for annotations, sample calls and the full BFF record.\n\n"
+                "For research use only. The HTML contains a summary. The database and\n"
+                "JSON downloads include full records, even with filters applied. Protect\n"
+                "them like the input data. External links contact the selected website.\n",
+                encoding="utf-8",
+            )
+            report.rename(destination)
+        return meta
+    except (OSError, EOFError, ParityError, sqlite3.Error, UnicodeError) as exc:
+        raise BrowserError(f"Cannot build browser from {source}: {exc}") from exc

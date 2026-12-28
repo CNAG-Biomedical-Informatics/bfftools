@@ -3,111 +3,87 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import Layout from '@theme/Layout';
 import styles from './index.module.css';
 
-const guideLinks = [
-  {
-    label: 'Get started',
-    title: 'Install and run',
-    text: 'Install from PyPI, Docker, Apptainer, or source and produce your first BFF collections.',
-    to: '/docs/getting-started/quick-start',
-  },
-  {
-    label: 'Workflow',
-    title: 'Beaconize a dataset',
-    text: 'Take metadata and variants through validation, annotation, conversion, and review.',
-    to: '/docs/workflows/data-beaconization',
-  },
-  {
-    label: 'Annotation',
-    title: 'Prepare reference data',
-    text: 'Configure the FASTA, SnpEff, dbNSFP, ClinVar, and COSMIC resources used for raw input.',
-    to: '/docs/getting-started/annotation-data',
-  },
-  {
-    label: 'Quality control',
-    title: 'Establish trust',
-    text: 'Review schema guarantees, biological limits, provenance, and release acceptance checks.',
-    to: '/docs/reference/validation-and-reproducibility',
-  },
-];
-
 export default function Home() {
-  const logo = useBaseUrl('/img/logo.png');
-  const browserVisual = useBaseUrl('/img/bff-variant-detail-inspector.png');
+  const logo = useBaseUrl('/img/bfftools-mark.png');
+  const browser = useBaseUrl('/img/bff-variant-detail-inspector.png');
 
   return (
-    <Layout description="Convert metadata and genomic files to Beacon Friendly Format (BFF) and validate them against Beacon v2 schemas.">
+    <Layout
+      description="Convert metadata and genomic variants to Beacon Friendly Format (BFF) and validate the resulting collections against the Beacon v2 schemas.">
       <main className={styles.page}>
-        <section className={styles.hero}>
+        <header className={styles.hero}>
           <div className={styles.heroInner}>
-            <div className={styles.copy}>
-              <div className={styles.brand}>
-                <img className="bff-logo" src={logo} alt="" width="44" height="84" />
-                <div>
-                  <p className={styles.kicker}>CNAG Biomedical Informatics</p>
-                  <h1>BFFtools</h1>
-                </div>
-              </div>
-              <p className={styles.value}>Turn metadata and genomic files into Beacon Friendly Format.</p>
+            <div>
+              <h1>BFFtools</h1>
               <p className={styles.lede}>
-                Use the <code>bfftools</code> CLI to validate Beacon v2 metadata,
-                annotate and convert VCF or SNP-array input, and inspect portable
-                BFF collections before connecting them to a Beacon implementation.
+                Convert metadata and genomic variants to Beacon Friendly Format (BFF).
               </p>
-              <div className={styles.actions}>
-                <Link className="button button--primary button--lg" to="/docs/getting-started/quick-start">
-                  Quick start
-                </Link>
-                <Link className="button button--secondary button--lg" to="/docs/workflows/data-beaconization">
-                  Tutorial
-                </Link>
+              <p className={styles.intro}>
+                Build Beacon 2.3.0 collections from Excel workbooks, VCFs or SNP arrays.
+                Validate the JSON on the command line and review variants in your browser.
+              </p>
+              <nav className={styles.actions} aria-label="Get started">
+                <Link to="/docs/getting-started/installation">Install</Link>
+                <Link to="/docs/getting-started/quick-start">Quick start</Link>
+                <Link to="/docs/workflows/data-beaconization">Tutorial</Link>
+                <Link to="/docs/reference/cli">CLI reference</Link>
+              </nav>
+              <div className={styles.links}>
+                <Link to="/docs/reference/supported-data">Supported formats</Link>
+                <Link to="/docs/about/citation">Publications</Link>
               </div>
             </div>
-
-            <div className={styles.runPreview} aria-label="Example optional beaconization parameter file">
-              <div className={styles.previewTitle}>Optional run profile</div>
-              <pre><code><span>genome:</span> hg38{`\n`}<span>datasetid:</span> cohort-1{`\n`}<span>projectdir:</span> cohort-bff{`\n`}<span>annotate:</span> true{`\n`}<span>bff2html:</span> true</code></pre>
-              <div className={styles.statuses}>
-                <div><span>Metadata</span><strong>validated</strong></div>
-                <div><span>Variants</span><strong>annotated</strong></div>
-                <div><span>Output</span><strong>BFF ready</strong></div>
-              </div>
+            <div className={styles.flow} aria-hidden="true">
+              <div><strong>Input</strong><span>XLSX</span><span>VCF</span><span>TSV</span></div>
+              <img src={logo} alt="" width="128" height="192" />
+              <div><strong>BFF</strong><span>JSON</span><span>JSONL</span></div>
             </div>
           </div>
+        </header>
+
+        <section className={styles.section}>
+          <div className={styles.heading}>
+            <h2>Explore genomic variants</h2>
+            <Link to="/docs/workflows/variant-browser">Variant browser guide</Link>
+          </div>
+          <p>
+            Filter a cohort by gene, region or biosample. Open a variant to review
+            its molecular effects, ClinVar annotations, sample calls and original BFF record.
+          </p>
+          <figure className={styles.preview}>
+            <a href={browser}>
+              <img src={browser} alt="BFFtools variant inspector open over the CINECA chromosome 22 results. Open the full-size image." />
+            </a>
+            <figcaption>
+              A 25,000-variant subset of chromosome 22 from the synthetic CINECA cohort.
+              The browser reads a local SQLite file without a server.
+            </figcaption>
+          </figure>
         </section>
 
-        <section className={styles.output} aria-label="BFF output review">
-          <div className={styles.outputInner}>
-            <div className={styles.outputHeading}>
-              <div>
-                <span>Standalone review</span>
-                <h2>Inspect the generated genomic variations</h2>
-              </div>
-              <Link to="/docs/examples/hg38">Run the GRCh38 example</Link>
-            </div>
-            <img
-              className={styles.outputImage}
-              src={browserVisual}
-              alt="BFFtools Browser showing an annotated CINECA variant with colored clinical, molecular-effect, type, and filter labels"
-            />
-            <div className={styles.mobileFlow}>
-              <div><span>Input</span><strong>XLSX, JSON, VCF, or SNP-array data</strong></div>
-              <div><span>Process</span><strong>Validate, annotate, and convert</strong></div>
-              <div><span>Output</span><strong>Portable BFF collections and report</strong></div>
-            </div>
-            <p>Generated from the annotated CINECA chr22 parity data included with the repository.</p>
+        <section className={styles.section}>
+          <div className={styles.heading}>
+            <h2>Working with your data</h2>
+            <Link to="/docs/overview">Workflow overview</Link>
           </div>
-        </section>
-
-        <section className={styles.sections} aria-label="Documentation sections">
-          <div className={styles.grid}>
-            {guideLinks.map((guide) => (
-              <Link className={styles.card} to={guide.to} key={guide.title}>
-                <span>{guide.label}</span>
-                <h2>{guide.title}</h2>
-                <p>{guide.text}</p>
-              </Link>
-            ))}
-          </div>
+          <dl className={styles.guides}>
+            <div>
+              <dt><Link to="/docs/workflows/data-beaconization#1-prepare-metadata">Prepare metadata</Link></dt>
+              <dd>Fill in the Excel template for individuals, biosamples, analyses, runs, cohorts and datasets.</dd>
+            </div>
+            <div>
+              <dt><Link to="/docs/getting-started/annotation-data">Set up annotation</Link></dt>
+              <dd>Install the reference files for raw VCF or SNP-array data.</dd>
+            </div>
+            <div>
+              <dt><Link to="/docs/examples/hg38">Convert a VCF</Link></dt>
+              <dd>Follow the GRCh38 example using a subset of chromosome 22 from the 1000 Genomes Project.</dd>
+            </div>
+            <div>
+              <dt><Link to="/docs/reference/validation-and-reproducibility">Validate the output</Link></dt>
+              <dd>Check the Beacon schemas, inspect known records and compare results across runs.</dd>
+            </div>
+          </dl>
         </section>
       </main>
     </Layout>

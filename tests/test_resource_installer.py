@@ -4,6 +4,7 @@ import contextlib
 import hashlib
 import io
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +25,8 @@ from bff_tools.config import DATA_ROOT_ENV  # noqa: E402
 class ResourceInstallerTests(unittest.TestCase):
     def test_r3_bundle_definition_is_complete(self) -> None:
         self.assertEqual(installer.BUNDLE_REVISION, "r3")
+        self.assertEqual(installer.BUNDLE_NAME, "bfftools-data-r3.tar.gz")
+        self.assertEqual(installer.CHECKSUM_NAME, "bfftools-data-r3.tar.gz.sha256")
         self.assertEqual(len(installer.PART_NAMES), 7)
         self.assertEqual(
             set(installer.BUNDLE_FILES),
@@ -56,6 +59,7 @@ class ResourceInstallerTests(unittest.TestCase):
             installer.print_download_links()
         rendered = stdout.getvalue()
         self.assertIn(installer.FOLDER_URL, rendered)
+        self.assertIn(installer.MANIFEST_SHA256, rendered)
         for filename, file_id in installer.BUNDLE_FILES.items():
             self.assertIn(filename, rendered)
             self.assertIn(file_id, rendered)
@@ -77,7 +81,11 @@ class ResourceInstallerTests(unittest.TestCase):
                 "BUNDLE_FILES",
                 {"present": "id-present", "empty": "id-empty", "missing": "id-missing"},
             ), contextlib.redirect_stdout(io.StringIO()):
-                installer.download_missing_files(data_dir, downloader=download)
+                for name in installer.BUNDLE_FILES:
+                    self.assertEqual(
+                        installer.download_if_missing(data_dir, name, downloader=download),
+                        data_dir / name,
+                    )
 
             self.assertEqual(
                 calls,
@@ -91,8 +99,8 @@ class ResourceInstallerTests(unittest.TestCase):
                 installer, "BUNDLE_FILES", {"bad": "id-bad"}
             ), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaisesRegex(installer.ResourceInstallError, "Download failed"):
-                    installer.download_missing_files(
-                        data_dir, downloader=lambda _url, _destination: None
+                    installer.download_if_missing(
+                        data_dir, "bad", downloader=lambda _url, _destination: None
                     )
 
             with mock.patch("gdown.download", side_effect=RuntimeError("blocked")):
@@ -114,51 +122,82 @@ class ResourceInstallerTests(unittest.TestCase):
                 resume=True,
             )
 
-    def test_checksum_parsing_and_verification(self) -> None:
+    def test_bad_manifest_stops_before_downloading_parts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir, mock.patch("gdown.download") as download:
+            root = Path(tmpdir)
+            manifest = root / installer.CHECKSUM_NAME
+            with self.assertRaisesRegex(installer.ResourceInstallError, "Cannot read"):
+                installer.read_part_checksums(manifest)
+            for entry in ("0" * 32, "0" * 64):
+                manifest.write_text(f"{entry}  {installer.PART_NAMES[0]}\n", encoding="ascii")
+                with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(
+                    installer.ResourceInstallError, "SHA-256 mismatch"
+                ):
+                    installer.install_resources(root)
+            download.assert_not_called()
+            self.assertFalse((root / installer.INSTALL_MARKER).exists())
+
+    def test_sha256_split_archive_rejects_corruption_then_installs_offline(self) -> None:
+        # Exercise the production tar extraction and all seven part names.
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+            for folder in installer.EXPECTED_DIRECTORIES:
+                member = tarfile.TarInfo(f"{folder}/test")
+                member.size = 3
+                archive.addfile(member, io.BytesIO(b"abc"))
+        payload = buffer.getvalue()
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmpdir)
+            parts = installer.PART_NAMES
+            lines = []
+            for index, name in enumerate(parts):
+                data = payload[index * len(payload) // len(parts):(index + 1) * len(payload) // len(parts)]
+                (root / name).write_bytes(data)
+                lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n")
+            manifest = root / installer.CHECKSUM_NAME
+            manifest.write_text("".join(lines), encoding="ascii")
+            pin = hashlib.sha256(manifest.read_bytes()).hexdigest()
+            target = root / installer.BUNDLE_NAME
+            target.write_bytes(b"x" * len(payload))
+            with mock.patch.object(installer, "MANIFEST_SHA256", pin), mock.patch("gdown.download") as download:
+                part = root / parts[1]
+                original = part.read_bytes()
+                part.write_bytes(b"x" * len(original))
+                with self.assertRaisesRegex(installer.ResourceInstallError, "SHA-256 mismatch.*part-01"):
+                    installer.install_resources(root)
+                self.assertFalse((root / "databases").exists())
+                self.assertFalse((root / installer.INSTALL_MARKER).exists())
+                self.assertFalse(list(root.glob("*.tmp")))
+
+                part.write_bytes(original)
+                self.assertEqual(installer.install_resources(root), root)
+                self.assertEqual(target.read_bytes(), payload)
+                self.assertEqual((root / "soft/test").read_bytes(), b"abc")
+                self.assertEqual((root / installer.INSTALL_MARKER).read_text(), "r3\n")
+                self.assertTrue((root / "tmp").is_dir())
+                self.assertEqual(installer.install_resources(root), root)
+                download.assert_not_called()
+
+    def test_failed_assembly_does_not_overwrite_existing_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmpdir)
+            archive = root / installer.BUNDLE_NAME
+            archive.write_bytes(b"existing archive")
+            stale = root / f".{installer.BUNDLE_NAME}.tmp"
+            stale.symlink_to(archive)
+            with self.assertRaisesRegex(installer.ResourceInstallError, "Cannot assemble"):
+                installer.assemble_archive(root, {})
+            self.assertEqual(archive.read_bytes(), b"existing archive")
+            self.assertEqual(list(root.glob("*.tmp")), [stale])
+
+    def test_manifest_must_cover_all_parts(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
-            data_dir = Path(tmpdir)
-            parts = ("bundle.part-00", "bundle.part-01")
-            payloads = (b"first", b"second")
-            for name, payload in zip(parts, payloads):
-                (data_dir / name).write_bytes(payload)
-            manifest = data_dir / "bundle.md5"
-            manifest.write_text(
-                "\n".join(
-                    f"{hashlib.md5(payload, usedforsecurity=False).hexdigest()}  {name}"
-                    for name, payload in zip(parts, payloads)
-                )
-                + "\n",
-                encoding="utf-8",
-            )
-
-            with mock.patch.object(installer, "PART_NAMES", parts), mock.patch.object(
-                installer, "CHECKSUM_NAME", manifest.name
-            ), contextlib.redirect_stdout(io.StringIO()):
-                installer.verify_parts(data_dir)
-                (data_dir / parts[1]).write_bytes(b"corrupt")
-                with self.assertRaisesRegex(installer.ResourceInstallError, "Checksum failed"):
-                    installer.verify_parts(data_dir)
-
-            manifest.write_text("not a checksum\n", encoding="utf-8")
-            with mock.patch.object(installer, "PART_NAMES", parts):
+            manifest = Path(tmpdir) / installer.CHECKSUM_NAME
+            manifest.write_text(f"{'0' * 64}  {installer.PART_NAMES[0]}\n", encoding="ascii")
+            pin = hashlib.sha256(manifest.read_bytes()).hexdigest()
+            with mock.patch.object(installer, "MANIFEST_SHA256", pin):
                 with self.assertRaisesRegex(installer.ResourceInstallError, "does not cover"):
                     installer.read_part_checksums(manifest)
-
-            with self.assertRaisesRegex(installer.ResourceInstallError, "Cannot read"):
-                installer.read_part_checksums(data_dir / "missing.md5")
-
-    def test_archive_assembly_is_streamed_and_idempotent(self) -> None:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            data_dir = Path(tmpdir)
-            parts = ("bundle.part-00", "bundle.part-01")
-            (data_dir / parts[0]).write_bytes(b"abc")
-            (data_dir / parts[1]).write_bytes(b"def")
-            with mock.patch.object(installer, "PART_NAMES", parts), mock.patch.object(
-                installer, "BUNDLE_NAME", "bundle.tar.gz"
-            ), contextlib.redirect_stdout(io.StringIO()):
-                archive = installer.assemble_archive(data_dir)
-                self.assertEqual(archive.read_bytes(), b"abcdef")
-                self.assertEqual(installer.assemble_archive(data_dir), archive)
 
     def test_extraction_checks_command_and_layout(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -190,53 +229,28 @@ class ResourceInstallerTests(unittest.TestCase):
                         run=mock.Mock(side_effect=subprocess.CalledProcessError(2, "tar")),
                     )
 
-    def test_install_is_idempotent_and_creates_tmp(self) -> None:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            data_dir = Path(tmpdir)
-            for name in installer.EXPECTED_DIRECTORIES:
-                (data_dir / name).mkdir()
-            (data_dir / installer.INSTALL_MARKER).write_text("r3\n", encoding="utf-8")
-            with mock.patch.object(
-                installer, "download_missing_files"
-            ) as download_mock, contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(installer.install_resources(data_dir), data_dir)
-            download_mock.assert_not_called()
-            self.assertTrue((data_dir / "tmp").is_dir())
+    def test_existing_r3_installations_need_no_download(self) -> None:
+        for name in (installer.INSTALL_MARKER, ".beacon2-cbi-tools-data-r3.installed"):
+            with self.subTest(marker=name), tempfile.TemporaryDirectory() as tmpdir:
+                root = Path(tmpdir)
+                for folder in installer.EXPECTED_DIRECTORIES:
+                    (root / folder).mkdir()
+                (root / name).write_text("r3\n", encoding="utf-8")
+                with mock.patch.object(installer, "download_if_missing") as download:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(installer.install_resources(root), root)
+                    download.assert_not_called()
+                self.assertTrue((root / "tmp").is_dir())
+                (root / name).write_text("r2\n", encoding="utf-8")
+                with self.assertRaisesRegex(installer.ResourceInstallError, "Unexpected bundle revision"):
+                    installer.install_resources(root)
 
+    def test_unversioned_installation_is_not_overwritten(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
-            data_dir = Path(tmpdir)
-            (data_dir / installer.EXPECTED_DIRECTORIES[0]).mkdir()
+            root = Path(tmpdir)
+            (root / installer.EXPECTED_DIRECTORIES[0]).mkdir()
             with self.assertRaisesRegex(installer.ResourceInstallError, "clean directory"):
-                installer.install_resources(data_dir)
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            data_dir = Path(tmpdir)
-            archive = data_dir / "bundle.tar.gz"
-
-            def extract(_archive: Path, target: Path) -> None:
-                for name in installer.EXPECTED_DIRECTORIES:
-                    (target / name).mkdir()
-
-            with mock.patch.object(
-                installer, "download_missing_files"
-            ) as download_mock, mock.patch.object(
-                installer, "verify_parts"
-            ) as verify_mock, mock.patch.object(
-                installer, "assemble_archive", return_value=archive
-            ) as assemble_mock, mock.patch.object(
-                installer, "extract_archive", side_effect=extract
-            ) as extract_mock, contextlib.redirect_stdout(io.StringIO()):
-                installer.install_resources(data_dir)
-
-            download_mock.assert_called_once_with(data_dir)
-            verify_mock.assert_called_once_with(data_dir)
-            assemble_mock.assert_called_once_with(data_dir)
-            extract_mock.assert_called_once_with(archive, data_dir)
-            self.assertTrue((data_dir / "tmp").is_dir())
-            self.assertEqual(
-                (data_dir / installer.INSTALL_MARKER).read_text(encoding="utf-8"),
-                "r3\n",
-            )
+                installer.install_resources(root)
 
     def test_cli_prints_links_and_reports_missing_directory(self) -> None:
         stdout = io.StringIO()

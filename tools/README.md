@@ -2,36 +2,19 @@
 
 ## Full CINECA chr22 VCF parity
 
-The release acceptance input and both full outputs are kept outside Git under
-`/media/mrueda/2TBS/CNAG/Project_Beacon/CINECA`. Rerun Python and compare it
-with the preserved Perl golden output:
+The full input is kept outside Git. Set `PERL_CONVERTER` to a separate
+checkout with the ClinVar ID and genomic HGVS fixes. The pre-migration
+converter and May 2025 output predate those corrections.
 
 ```bash
-SOURCE=/media/mrueda/2TBS/CNAG/Project_Beacon/CINECA/CINECA_synthetic_cohort_EUROPE_UK1/vcf/cineca_uk1_174687799538538/vcf/chr22.Test.1000G.phase3.joint.norm.ann.dbnsfp.clinvar.cosmic.vcf.gz
-PARITY=/media/mrueda/2TBS/CNAG/Project_Beacon/CINECA/beacon2-cbi-tools-parity
-
-mkdir -p "$PARITY/python"
-/usr/bin/time -v python3 src/bff_tools/vcf2bff.py \
-  --input "$SOURCE" --genome hg19 --variation-format legacy \
-  --dataset-id CINECA_synthetic_cohort_EUROPE_UK1 \
-  --project-dir cineca_chr22 --out-dir "$PARITY/python" --threads 1
-
-bfftools compare \
-  --expected "$PARITY/perl/genomicVariationsVcf.json.gz" \
-  --actual "$PARITY/python/genomicVariationsVcf.json.gz"
-```
-
-To regenerate both outputs, read the legacy converter from the pre-migration
-commit in a temporary worktree:
-
-```bash
-git worktree add /tmp/beacon2-cbi-tools-perl-oracle 8c13235
+SOURCE=/path/to/chr22.Test.1000G.phase3.joint.norm.ann.dbnsfp.clinvar.cosmic.vcf.gz
+PERL_CONVERTER=../perl_beacon2-cbi-tools/lib/internal/complete/vcf2bff.pl
+mkdir -p build/parity
 cpanm --notest JSON::XS Path::Tiny YAML::XS PerlIO::gzip \
   Data::Structure::Util List::MoreUtils
 
-PYTHONPATH=src python3 tools/compare_vcf_converters.py \
-  --perl-converter /tmp/beacon2-cbi-tools-perl-oracle/pipeline/internal/complete/vcf2bff.pl \
-  --fixture /media/mrueda/2TBS/CNAG/Project_Beacon/CINECA/CINECA_synthetic_cohort_EUROPE_UK1/vcf/cineca_uk1_174687799538538/vcf/chr22.Test.1000G.phase3.joint.norm.ann.dbnsfp.clinvar.cosmic.vcf.gz
+TMPDIR="$PWD/build/parity" PYTHONPATH=src python3 tools/compare_vcf_converters.py \
+  --perl-converter "$PERL_CONVERTER" --fixture "$SOURCE"
 ```
 
 The command runs both converters independently, streams their BFF output, and
@@ -46,12 +29,6 @@ the migration gate must use the semantic comparator. After the Python output
 becomes the sole golden artifact, retain its SHA-256 checksum for exact
 regression checks and run the comparator only when a checksum differs and a
 record-level diagnosis is needed.
-
-Remove the worktree after the comparison:
-
-```bash
-git worktree remove /tmp/beacon2-cbi-tools-perl-oracle
-```
 
 ## Validator golden output
 

@@ -63,6 +63,9 @@ where = ["src"]
 [tool.setuptools.package-data]
 bff_tools = [
   "browser_assets/*.html",
+  "browser_assets/*.css",
+  "browser_assets/*.js",
+  "browser_assets/*.png",
   "browser_assets/vendor/*",
   "integration_assets/*",
   "panels/*",

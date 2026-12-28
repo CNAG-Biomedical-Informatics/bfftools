@@ -16,22 +16,22 @@ Metadata validation and conversion of a compatibly annotated VCF need only Pytho
 
 ## 1. Install the Released Package
 
-The published 2.0.13 release provides `bff-tools`. For `bfftools` and Beacon 2.3.0 validation, skip to step 2. Use a separate environment for each installation.
+When upgrading from `beacon2-cbi-tools`, install `bfftools` in a fresh environment. Both distributions provide the `bff-tools` launcher.
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install --upgrade pip
-python3 -m pip install beacon2-cbi-tools==2.0.13
+python3 -m pip install bfftools==2.3.0
 ```
 
 Verify it:
 
 ```bash
-bff-tools --version
-bff-tools validate --help
-bff-tools vcf --help
-bff-tools install-resources --help
+bfftools --version
+bfftools validate --help
+bfftools vcf --help
+bfftools install-resources --help
 ```
 
 ## 2. Install from a Source Checkout
@@ -48,7 +48,7 @@ python3 -m pip install .
 bfftools --version
 ```
 
-Both `bin/bfftools` and `bin/bff-tools` run directly from a checkout. The installed commands use the same entry point. For 2.0.13, substitute `bff-tools` in the examples below.
+Both `bin/bfftools` and `bin/bff-tools` run directly from a checkout. The installed commands use the same entry point.
 
 ## 3. Validate Metadata
 
@@ -79,7 +79,7 @@ sudo apt-get install --no-install-recommends \
 HPC users should prefer site modules when available. Prepare the shared bundle using the [annotation-data guide](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/), then select its extracted root once:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools install-resources
 ```
 
@@ -120,7 +120,7 @@ Before processing a cohort, run a small representative VCF with the production c
 Project and bundle maintainers can additionally run the developer integration test:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools test
 ```
 

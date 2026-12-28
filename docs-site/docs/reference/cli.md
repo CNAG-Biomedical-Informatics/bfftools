@@ -3,10 +3,10 @@ title: CLI
 ---
 
 ```text
-bfftools {validate,vcf,tsv,demo,doctor,install-resources,test,compare} [options]
+bfftools {validate,vcf,tsv,browser,demo,doctor,install-resources,test,compare} [options]
 ```
 
-`bff-tools` remains an alias for `bfftools`. Both accept the same commands and options. On version 2.0.13, use `bff-tools`.
+`bff-tools` remains an alias for `bfftools`. Both accept the same commands and options.
 
 Run `bfftools <command> --help` for the installed version. Conversion creates a new project directory and never overwrites an existing one.
 
@@ -58,6 +58,21 @@ bfftools demo
 
 The default destination is a new `bff-tools-demo/` directory. Use `--output-dir DIR` to select another path or `--no-browser` to generate only BFF. The command requires no external annotation resources because it does not rerun annotation; it is an onboarding example, not a raw-VCF integration test.
 
+## `browser`
+
+Build a [local variant browser](../workflows/variant-browser) from an existing BFFtools genomic collection. This does not run annotation or require external resources.
+
+```bash
+bfftools browser -i genomicVariationsVcf.json.gz -o browser
+```
+
+| Option | Description |
+|---|---|
+| `-i`, `--input` | Required BFFtools genomic variations file: `.json`, `.json.gz`, `.jsonl` or `.jsonl.gz` |
+| `-o`, `--output-dir` | New directory for `index.html`, `variants.sqlite` and `README.txt` (default: `browser`) |
+| `--panel-dir` | Directory of `.lst` files to index instead of the packaged panels |
+| `--verbose` | Print indexing progress every 10,000 variants |
+
 ## `doctor`
 
 Check packaged assets and the annotation profile selected for the current environment without executing a pipeline:
@@ -75,18 +90,18 @@ An installation without external resources exits successfully as `CORE READY (an
 Install the maintained external annotation bundle into the directory selected by `BFF_TOOLS_DATA`:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools install-resources
 ```
 
-Pass `--data-dir DIR` instead of exporting the environment variable, or use `--print-links` to list the public Google Drive files for manual download. The command reuses existing files, verifies every archive part, assembles and extracts the bundle, and creates its writable `tmp/` directory.
+Pass `--data-dir DIR` instead of exporting the environment variable, or use `--print-links` to list the public Google Drive files for manual download. The command reuses existing files, verifies the SHA-256 manifest and each part during assembly, extracts the bundle, and creates its writable `tmp/` directory.
 
 ## `test` (development)
 
 Developers and bundle maintainers can run the packaged **compact** annotation integration test against the selected external bundle:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools test
 ```
 
@@ -109,7 +124,7 @@ bfftools compare \
 Annotate and convert raw VCF input:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools vcf -i cohort.vcf.gz --genome hg38 --dataset-id cohort-1
 ```
 
@@ -145,7 +160,7 @@ TSV conversion creates a VCF intermediate, annotates it, and then uses the same 
 | `--dataset-id ID` | Dataset identifier embedded in BFF records |
 | `--sample-id ID` | Sample identifier used by TSV conversion |
 | `--annotate`, `--no-annotate` | Annotation is enabled by default; disable only for a compatibly annotated, normalized biallelic VCF |
-| `--browser`, `--no-browser` | Enable or disable standalone HTML generation |
+| `--browser`, `--no-browser` | Enable or disable the offline variant browser (HTML and SQLite) |
 | `--jsonl`, `--no-jsonl` | Write JSON Lines (`.jsonl.gz`) instead of the default JSON array |
 | `--verbose` | Stream stage output rather than showing the interactive spinner |
 | `--progress-every N` | With `--verbose`, report VCF progress every N records (default: 10,000) |

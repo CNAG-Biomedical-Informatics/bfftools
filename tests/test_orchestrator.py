@@ -257,59 +257,31 @@ class OrchestratorTests(unittest.TestCase):
             content = (runner.projectdir / "vcf" / "run_vcf2bff.sh").read_text(encoding="utf-8")
             self.assertNotIn("SNPEFF=", content)
 
-    def test_run_bff2html_generates_standalone_report_and_log(self) -> None:
+    def test_run_browser_generates_standalone_report_and_log(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
             projectdir = tmp / "job"
             projectdir.mkdir()
             gv_path = projectdir / "vcf" / "genomicVariationsVcf.json.gz"
             gv_path.parent.mkdir()
-            gv_path.write_text("dummy", encoding="utf-8")
+            with gzip.open(gv_path, "wt", encoding="utf-8") as output:
+                output.write("[\n]\n")
             panel_dir = tmp / "panels"
             panel_dir.mkdir()
+            (panel_dir / "example.lst").write_text("CHEK2\n", encoding="utf-8")
             runner = PipelineRunner(
                 arg={},
                 config={"paneldir": str(panel_dir)},
-                param={
-                    "projectdir": str(projectdir),
-                    "gvvcfjson": str(gv_path),
-                    "jobid": "12345",
-                },
+                param={"projectdir": str(projectdir), "gvvcfjson": str(gv_path)},
             )
-            warning = "Large standalone report"
-            summary = {
-                "variants": 3,
-                "panels": 2,
-                "pathogenic": 1,
-                "homAlt": 1,
-                "warning": warning,
-            }
-            with mock.patch(
-                "bff_tools.orchestrator.generate_browser_report",
-                return_value=summary,
-            ) as generate_mock:
-                runner.run_bff2html()
+            runner.run_browser()
+            output = projectdir / "browser"
+            self.assertTrue((output / "index.html").is_file())
+            self.assertTrue((output / "variants.sqlite").is_file())
+            self.assertIn("Variants: 0", (output / "run_browser.log").read_text())
+            self.assertIn("No web server", (output / "README.txt").read_text())
 
-            output_path = projectdir / "browser" / "12345.html"
-            generate_mock.assert_called_once_with(
-                gv_path.resolve(),
-                panel_dir,
-                output_path,
-                project_id="job",
-                job_id="12345",
-            )
-            log = (projectdir / "browser" / "run_bff2html.log").read_text(encoding="utf-8")
-            self.assertIn("Selected variants: 3", log)
-            self.assertIn(f"Warning: {warning}", log)
-            self.assertEqual(runner.notices, [warning])
-            readme = (projectdir / "browser" / "README.txt").read_text(encoding="utf-8")
-            self.assertIn("Report: 12345.html", readme)
-            self.assertIn("No web server is required", readme)
-            self.assertIn("External database links require internet access", readme)
-            self.assertIn("not a medical device", readme)
-            self.assertIn(warning, readme)
-
-    def test_run_bff2html_wraps_browser_errors(self) -> None:
+    def test_run_browser_wraps_browser_errors(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             projectdir = Path(tmpdir) / "job"
             projectdir.mkdir()
@@ -326,9 +298,9 @@ class OrchestratorTests(unittest.TestCase):
                 "bff_tools.orchestrator.generate_browser_report",
                 side_effect=BrowserError("bad BFF"),
             ), self.assertRaisesRegex(ExecutionError, "Failed to generate"):
-                runner.run_bff2html()
+                runner.run_browser()
             self.assertEqual(
-                (projectdir / "browser" / "run_bff2html.log").read_text(
+                (projectdir / "browser" / "run_browser.log").read_text(
                     encoding="utf-8"
                 ),
                 "bad BFF\n",
@@ -341,7 +313,7 @@ class OrchestratorTests(unittest.TestCase):
         for name, method_name in (
             ("tsv2vcf", "run_tsv2vcf"),
             ("vcf2bff", "run_vcf2bff"),
-            ("bff2html", "run_bff2html"),
+            ("browser", "run_browser"),
         ):
             with self.subTest(name=name), mock.patch.object(
                 runner, method_name
@@ -360,7 +332,7 @@ class OrchestratorTests(unittest.TestCase):
                 "pipeline": {
                     "tsv2vcf": 1,
                     "vcf2bff": 1,
-                    "bff2html": 0,
+                    "browser": 0,
                 },
             },
         )

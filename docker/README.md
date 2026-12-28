@@ -1,8 +1,8 @@
 # Containerized Installation with Docker
 
-Docker is the recommended runtime for workstations and servers. The published image contains `bff-tools`, Python, Java, bcftools, SnpEff, and SnpSift. Large reference and annotation databases remain outside the image and are mounted at runtime.
+Docker is the recommended runtime for workstations and servers. The published image contains `bfftools`, Python, Java, bcftools, SnpEff, and SnpSift. Large reference and annotation databases remain outside the image and are mounted at runtime.
 
-The image does **not** install MongoDB, `mongosh`, or MongoDB Database Tools. `bff-tools` produces BFF files; database loading is an optional downstream step.
+The image does **not** install MongoDB, `mongosh`, or MongoDB Database Tools. `bfftools` produces BFF files; database loading is an optional downstream step.
 
 ## Requirements
 
@@ -13,11 +13,11 @@ The image does **not** install MongoDB, `mongosh`, or MongoDB Database Tools. `b
 
 ## 1. Pull the Published Image
 
-The commands below use the 2.0.13 image published as `manuelrueda/beacon2-cbi-tools`. For the development version, [build locally](#7-build-locally). Use a numbered tag for reproducible work.
+Use a numbered tag for reproducible work. For a development version, [build locally](#7-build-locally).
 
 ```bash
-docker pull manuelrueda/beacon2-cbi-tools:latest
-docker run --rm manuelrueda/beacon2-cbi-tools:latest --version
+docker pull manuelrueda/bfftools:2.3.0
+docker run --rm manuelrueda/bfftools:2.3.0 --version
 ```
 
 ## 2. Validate Metadata
@@ -28,7 +28,7 @@ Mount the working directory at `/work`. Supplying the host user and group avoids
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   -v "$PWD:/work" \
-  manuelrueda/beacon2-cbi-tools:latest \
+  manuelrueda/bfftools:2.3.0 \
   validate -i /work/metadata.xlsx -o /work/bff
 ```
 
@@ -38,7 +38,7 @@ Export a fresh workbook template in the same way:
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   -v "$PWD:/work" \
-  manuelrueda/beacon2-cbi-tools:latest \
+  manuelrueda/bfftools:2.3.0 \
   validate --template-out /work/metadata.xlsx
 ```
 
@@ -47,18 +47,18 @@ docker run --rm \
 Raw VCF and SNP-array input requires the external annotation bundle. Create a persistent host directory and run the installer from the image:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 mkdir -p "$BFF_TOOLS_DATA"
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   -v "$BFF_TOOLS_DATA:/bundle" \
-  manuelrueda/beacon2-cbi-tools:latest \
+  manuelrueda/bfftools:2.3.0 \
   install-resources --data-dir /bundle
 ```
 
 Use `install-resources --print-links` when Google Drive requires manual download. Full storage and recovery guidance is in [Annotation Data](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/).
 
-The image defaults `BFF_TOOLS_DATA` to `/beacon2-cbi-tools-data`. The host directory and container path do not have to match; the environment value must name the path visible **inside** the container.
+The packaged configuration looks for annotation data at `/bfftools-data`. If you mount the bundle elsewhere, set `BFF_TOOLS_DATA` to the path **inside** the container.
 
 ## 4. Annotate and Convert a Raw VCF
 
@@ -68,9 +68,9 @@ Place `cohort.vcf.gz` in the working directory:
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   -v "$PWD:/work" \
-  -v "$BFF_TOOLS_DATA:/beacon2-cbi-tools-data" \
-  -e BFF_TOOLS_DATA=/beacon2-cbi-tools-data \
-  manuelrueda/beacon2-cbi-tools:latest \
+  -v "$BFF_TOOLS_DATA:/bfftools-data" \
+  -e BFF_TOOLS_DATA=/bfftools-data \
+  manuelrueda/bfftools:2.3.0 \
   vcf -i /work/cohort.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
@@ -89,7 +89,7 @@ Use `--no-annotate` only when the input has a compatible SnpEff `ANN` header and
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   -v "$PWD:/work" \
-  manuelrueda/beacon2-cbi-tools:latest \
+  manuelrueda/bfftools:2.3.0 \
   vcf -i /work/cohort.annotated.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
@@ -101,16 +101,16 @@ dbNSFP and ClinVar fields are not mandatory for parsing, but they are strongly r
 
 ## 6. Open an Interactive Shell
 
-The entry point is `bfftools` in new builds and `bff-tools` in 2.0.13. Override it only when a shell is useful for inspecting mounts or logs:
+The entry point is `bfftools`. Override it only when a shell is useful for inspecting mounts or logs:
 
 ```bash
 docker run --rm -it \
   --user "$(id -u):$(id -g)" \
   --entrypoint bash \
   -v "$PWD:/work" \
-  -v "$BFF_TOOLS_DATA:/beacon2-cbi-tools-data" \
-  -e BFF_TOOLS_DATA=/beacon2-cbi-tools-data \
-  manuelrueda/beacon2-cbi-tools:latest
+  -v "$BFF_TOOLS_DATA:/bfftools-data" \
+  -e BFF_TOOLS_DATA=/bfftools-data \
+  manuelrueda/bfftools:2.3.0
 ```
 
 One-shot `docker run --rm` commands are preferred for production because inputs, mounts, and image tags remain visible in job provenance.
@@ -122,7 +122,7 @@ release build, check out the release tag and confirm that the worktree is clean
 before building:
 
 ```bash
-git checkout v2.0.13
+git checkout v2.3.0
 git status --short
 ```
 
@@ -155,11 +155,11 @@ docker inspect bfftools:annotation \
 ```
 
 The manual Docker GitHub Action follows the same source model: it checks out
-the `release_tag` entered when launching the workflow, verifies that it matches
+the annotated `tag` entered when launching the workflow, verifies that it matches
 the Python package version, records that exact commit, and
 publishes both `manuelrueda/bfftools:<VERSION>` and `:latest`. For a
 release, create and push the release tag first, then enter that tag when
-launching the action. Pull an immutable image digest when byte-for-byte identity with a
+launching the action. Publish to PyPI manually only after the Docker build succeeds. Pull an immutable image digest when byte-for-byte identity with a
 published image is required.
 
 ## Verification
@@ -167,8 +167,9 @@ published image is required.
 Smoke-test the installed command:
 
 ```bash
-docker run --rm manuelrueda/beacon2-cbi-tools:latest validate --help
-docker run --rm manuelrueda/beacon2-cbi-tools:latest vcf --help
+docker run --rm manuelrueda/bfftools:2.3.0 validate --help
+docker run --rm manuelrueda/bfftools:2.3.0 vcf --help
+docker run --rm manuelrueda/bfftools:2.3.0 doctor
 ```
 
 After mounting the complete bundle, process a small representative VCF with the production configuration before starting a cohort-scale run. Image and bundle maintainers can additionally run the [packaged compact integration test](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/#packaged-integration-test).
@@ -181,7 +182,7 @@ The path is checked inside the container. Confirm the host bind source exists, `
 
 ### SnpEff tries to use the network
 
-Verify that `$BFF_TOOLS_DATA/databases/snpeff/v5.0` is present inside the container. `bff-tools` passes this path to SnpEff with `-dataDir` and disables network downloads; no edit to `snpEff.config` is required.
+Verify that `$BFF_TOOLS_DATA/databases/snpeff/v5.0` is present inside the container. `bfftools` passes this path to SnpEff with `-dataDir` and disables network downloads; no edit to `snpEff.config` is required.
 
 ### The output directory already exists
 
@@ -189,7 +190,7 @@ Runs do not overwrite project directories. Select a new `-o` path or archive and
 
 ### Docker cannot resolve package or image hosts
 
-This is a Docker daemon or host-networking problem rather than a `bff-tools` error. Correct proxy, DNS, certificate, or registry access and retry.
+This is a Docker daemon or host-networking problem rather than a `bfftools` error. Correct proxy, DNS, certificate, or registry access and retry.
 
 ## MongoDB
 

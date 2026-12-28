@@ -13,7 +13,7 @@ Run commands from a fresh checkout or choose output paths that do not already ex
 `src/bff_tools/integration_assets/test_1000G.vcf.gz` is a compact 1000 Genomes Phase 3 chromosome 1 subset using hs37-style contigs. Run its complete annotation, validation, and semantic-parity contract through the installed CLI:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools test
 ```
 

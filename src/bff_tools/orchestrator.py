@@ -44,47 +44,6 @@ def shell_value(value: Any) -> str:
     return shlex.quote(str(value))
 
 
-def write_browser_readme(
-    path: Path,
-    *,
-    report_name: str,
-    variants: int,
-    panels: int,
-    warning: str | None = None,
-) -> None:
-    warning_note = f"\nWARNING\n-------\n{warning}\n" if warning else ""
-    path.write_text(
-        "BFFtools Browser\n"
-        "================\n\n"
-        f"Report: {report_name}\n"
-        f"Panel-matched variants: {variants}\n"
-        f"Gene panels with hits: {panels}\n\n"
-        "HOW TO OPEN\n"
-        "-----------\n"
-        f"Open {report_name} directly in a modern web browser. No web server "
-        "is required and the table library and data are embedded in the HTML.\n\n"
-        "If local-file access is restricted by browser policy, run this command "
-        "from this directory:\n\n"
-        "    python3 -m http.server 8000\n\n"
-        f"Then open http://localhost:8000/{report_name}\n\n"
-        "NOTES\n"
-        "-----\n"
-        "- Search, filters, sorting, pagination, column settings, printing, and "
-        "CSV export run locally in the browser.\n"
-        "- Select a row or its arrow to inspect the complete variant summary.\n"
-        "- External database links require internet access; the report itself "
-        "does not.\n"
-        "- Display loci are 1-based. The BFF start value shown in variant details "
-        "is 0-based.\n"
-        "- The report contains HIGH and MODERATE impact variants matching a "
-        "configured gene panel; it is not an exhaustive copy of the input.\n"
-        "- This research-use report is not a medical device and is not sufficient "
-        "for clinical decisions.\n"
-        f"{warning_note}",
-        encoding="utf-8",
-    )
-
-
 def create_dbnsfp4_fields(selection: str, file_path: str) -> str:
     if selection == "cnag":
         fields = [
@@ -114,7 +73,6 @@ class PipelineRunner:
         self.config = config
         self.param = param
         self.projectdir = Path(param["projectdir"])
-        self.notices: list[str] = []
 
     def make_log_payload(self) -> dict[str, Any]:
         return {
@@ -209,43 +167,25 @@ class PipelineRunner:
             cwd=target_dir,
         )
 
-    def run_bff2html(self) -> None:
-        target_dir = self.projectdir / "browser"
-        target_dir.mkdir()
-        gvvcfjson = Path(self.param["gvvcfjson"]).resolve()
-        output_path = target_dir / f"{self.param['jobid']}.html"
-        log_path = target_dir / "run_bff2html.log"
+    def run_browser(self) -> None:
+        target = self.projectdir / "browser"
+        log = target / "run_browser.log"
         try:
             summary = generate_browser_report(
-                gvvcfjson,
-                Path(self.config["paneldir"]),
-                output_path,
-                project_id=self.projectdir.name,
-                job_id=str(self.param["jobid"]),
+                Path(self.param["gvvcfjson"]).resolve(), target,
+                panel_dir=Path(self.config["paneldir"]),
+                verbose=bool(self.arg.get("verbose")),
             )
         except BrowserError as exc:
-            log_path.write_text(str(exc) + "\n", encoding="utf-8")
+            target.mkdir(exist_ok=True)
+            log.write_text(f"{exc}\n", encoding="utf-8")
             raise ExecutionError(
-                f"Failed to generate BFFtools Browser report\nPlease check this file:\n{log_path}\n"
+                f"Failed to generate BFFtools Browser report: {exc}\nPlease check this file:\n{log}\n"
             ) from exc
-        warning = summary.get("warning")
-        warning_line = f"Warning: {warning}\n" if warning else ""
-        log_path.write_text(
-            "Generated standalone BFFtools Browser report\n"
-            f"Output: {output_path}\n"
-            f"Selected variants: {summary['variants']}\n"
-            f"Panels with hits: {summary['panels']}\n"
-            f"{warning_line}",
+        log.write_text(
+            f"Output: {target / 'index.html'}\nDatabase: {target / 'variants.sqlite'}\n"
+            f"Variants: {summary['total']}\nBiosample IDs: {summary['samples']}\n",
             encoding="utf-8",
-        )
-        if warning:
-            self.notices.append(str(warning))
-        write_browser_readme(
-            target_dir / "README.txt",
-            report_name=output_path.name,
-            variants=summary["variants"],
-            panels=summary["panels"],
-            warning=str(warning) if warning else None,
         )
 
     def run_named(self, pipeline_name: str) -> None:
@@ -255,13 +195,13 @@ class PipelineRunner:
         if pipeline_name == "vcf2bff":
             self.run_vcf2bff()
             return
-        if pipeline_name == "bff2html":
-            self.run_bff2html()
+        if pipeline_name == "browser":
+            self.run_browser()
             return
         raise ExecutionError(f"Unknown pipeline: {pipeline_name}")
 
     def run(self) -> None:
         self.prepare()
-        for pipeline_name in ("tsv2vcf", "vcf2bff", "bff2html"):
+        for pipeline_name in ("tsv2vcf", "vcf2bff", "browser"):
             if self.param["pipeline"].get(pipeline_name):
                 self.run_named(pipeline_name)

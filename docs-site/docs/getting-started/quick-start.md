@@ -4,7 +4,7 @@ title: Quick Start
 
 Build and validate BFF metadata, process raw or compatibly annotated VCFs, and convert supported SNP-array input.
 
-The examples use `bfftools`. On the [2.0.13 release](installation), use `bff-tools` instead.
+The examples use [BFFtools 2.3.0](installation). The `bff-tools` compatibility command accepts the same options.
 
 ## Which Command Do I Need?
 
@@ -15,12 +15,13 @@ The examples use `bfftools`. On the [2.0.13 release](installation), use `bff-too
 | Raw or annotated VCF | `bfftools vcf` | BFF `genomicVariations` |
 | Supported SNP-array TSV/TXT | `bfftools tsv` | BFF `genomicVariations` |
 | External annotation bundle | `bfftools install-resources` | Verified local annotation resources |
+| Existing genomic BFF | `bfftools browser` | Local variant browser and SQLite database |
 | Packaged annotated example | `bfftools demo` | Validated BFF and standalone browser |
 
 Raw VCF and TSV input is annotated by default and requires the external annotation data. Only an already annotated VCF can use `--no-annotate`.
 
 :::info[Configuration inputs]
-The optional **parameter file** (`-p`) stores run choices such as `genome`, `datasetid`, and `bff2html`. The installed package already contains the standard annotation-resource layout; `BFF_TOOLS_DATA` selects its external root. Use `-c` only for a different layout or site-specific executable paths.
+The optional **parameter file** (`-p`) stores run choices such as `genome`, `datasetid`, and `browser`. The installed package already contains the standard annotation-resource layout; `BFF_TOOLS_DATA` selects its external root. Use `-c` only for a different layout or site-specific executable paths.
 :::
 
 :::warning[Research use]
@@ -45,7 +46,9 @@ Confirm the installed converter, validator, and browser without downloading the 
 bfftools demo
 ```
 
-This converts a packaged, fully annotated GRCh37 VCF fixture and writes `bff-tools-demo/vcf/genomicVariationsVcf.json.gz`, a standalone browser, and a short `README.txt`. It does not run SnpEff, dbNSFP, ClinVar, or COSMIC annotation; raw VCFs still require the external resources. Pass `--output-dir DIR` to choose another new directory or `--no-browser` to skip HTML generation.
+This converts a packaged, fully annotated GRCh37 VCF fixture and writes `bff-tools-demo/vcf/genomicVariationsVcf.json.gz`, a standalone browser, and a short `README.txt`. It does not run SnpEff, dbNSFP, ClinVar, or COSMIC annotation; raw VCFs still require the external resources. Pass `--output-dir DIR` to choose another new directory or `--no-browser` to skip browser generation.
+
+Open `bff-tools-demo/browser/index.html`, choose **Open database** and select `variants.sqlite` beside it. The [variant browser](../workflows/variant-browser) includes all 1,044 variants. Search for `OR4F5` to see 122 matches, or select **Panel report** to see 17 HIGH or MODERATE matches.
 
 ## 3. Create and Validate Metadata JSON
 
@@ -74,7 +77,7 @@ bfftools validate -i bff/individuals.json bff/biosamples.json
 For most raw VCFs, first prepare the [annotation data](annotation-data), then run:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools install-resources
 bfftools doctor --genome hg38
 bfftools vcf \
@@ -92,7 +95,7 @@ genome: hg38
 datasetid: cohort-1
 projectdir: cohort-bff
 annotate: true
-bff2html: true
+browser: true
 ```
 
 Then keep the command shorter:
@@ -103,7 +106,7 @@ bfftools vcf -i cohort.vcf.gz -p cohort.yaml
 
 CLI options override values from `cohort.yaml`. See [Configuration](../reference/configuration) for all accepted keys and defaults.
 
-If the VCF already contains a compatible SnpEff `ANN` header and annotations, disable re-annotation explicitly. dbNSFP and ClinVar fields are still strongly recommended for complete output:
+If the VCF is **biallelic** (one ALT per record) and already contains a compatible SnpEff `ANN` header and annotations, disable re-annotation explicitly. dbNSFP and ClinVar fields are still strongly recommended for complete output:
 
 ```bash
 bfftools vcf -i cohort.annotated.vcf.gz \
@@ -116,12 +119,18 @@ The primary output is:
 cohort-bff/vcf/genomicVariationsVcf.json.gz
 ```
 
-Add `--browser` to generate a standalone HTML report alongside the BFF output:
+Add `--browser` to generate an offline browser alongside the BFF output:
 
 ```bash
 bfftools vcf -i cohort.vcf.gz \
   --genome hg38 --dataset-id cohort-1 \
   --browser -o cohort-bff-browser
+```
+
+If the BFF already exists, skip conversion and build only the browser:
+
+```bash
+bfftools browser -i cohort-bff/vcf/genomicVariationsVcf.json.gz -o browser
 ```
 
 ## 5. Convert SNP-Array Data

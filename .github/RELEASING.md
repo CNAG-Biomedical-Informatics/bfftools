@@ -1,6 +1,6 @@
 # Release Process
 
-TestPyPI betas are built manually from committed `main` without creating Git tags. Stable PyPI publication starts when an annotated `v*` tag is pushed. Docker publication remains manually dispatched against that same tag. This project does not create separate GitHub Releases.
+Publishing is manual. Pushing a tag starts no workflows. Stable releases use one annotated Git tag for Docker Hub first, then PyPI. No separate GitHub Release is needed. TestPyPI betas use committed `main` without a tag.
 
 ## Prerelease
 
@@ -26,11 +26,11 @@ TestPyPI betas are built manually from committed `main` without creating Git tag
 
 ## Stable Release
 
-1. Replace the prerelease version with the final version, update `CHANGELOG.md`, and rerun the release gates.
-2. Configure a separate PyPI trusted publisher for `bfftools` with the current GitHub repository, workflow `publish-pypi.yml` and environment `pypi`.
-3. Create and push an annotated tag for the accepted commit (for example, `v2.3.0`). The tag is the release record for this project and automatically starts **Publish to PyPI**.
-4. Approve the protected `pypi` environment if prompted, then verify the trusted-publishing workflow completes.
-5. Manually launch the multi-architecture Docker workflow and enter the same stable tag in `release_tag`.
-6. Verify that the PyPI, Git tag, and Docker versions identify the same source revision.
+1. Set the stable version in `src/bff_tools/version.py`, date `CHANGELOG.md`, and push the reviewed commit to `main`. Run **Build and test** manually and verify the release checks on that commit.
+2. Confirm Docker Hub access to `manuelrueda/bfftools` and the PyPI trusted publisher: project `bfftools`, owner `CNAG-Biomedical-Informatics`, repository `bfftools`, workflow `publish-pypi.yml`, environment `pypi`.
+3. Create and push the annotated tag for the tested commit, for example `git tag -a v2.3.0 TESTED_SHA -m "BFFtools 2.3.0"`, then `git push origin v2.3.0`.
+4. In Actions, run **Docker build (multi-arch)** from `main` with `tag` set to `v2.3.0`. Wait for both platforms and the versioned and `latest` tags to publish. Verify with `docker buildx imagetools inspect manuelrueda/bfftools:2.3.0`.
+5. Run **Publish to PyPI** from `main` with the same `tag`. It checks the Docker image revision and version, runs the test suite, and tests the wheel before publishing with OIDC.
+6. Install the release in a fresh environment and verify both CLI names and `bfftools demo`. Run **Documentation** manually from `main` after the packages are live.
 
 Never reuse a published Python version or move a stable release tag. TestPyPI and PyPI artifacts are immutable.

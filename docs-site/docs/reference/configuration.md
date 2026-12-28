@@ -25,7 +25,7 @@ genome: hg38
 datasetid: cohort-1
 projectdir: cohort-bff
 annotate: true
-bff2html: true
+browser: true
 jsonl: false
 progress_every: 10000
 ```
@@ -37,7 +37,7 @@ progress_every: 10000
 | `projectdir` | `beacon` plus a run ID | Output-directory prefix |
 | `sampleid` | `23andme_1` | Sample name used for TSV conversion |
 | `annotate` | `true` | Annotate raw input; set false only for a compatibly annotated VCF |
-| `bff2html` | `false` | Generate the standalone HTML report |
+| `browser` | `false` | Generate the [variant browser](../workflows/variant-browser) with all records |
 | `jsonl` | `false` | Write `genomicVariationsVcf.jsonl.gz` for streaming imports instead of a JSON array |
 | `variation_format` | `vrs` | Set to `legacy` for consumers that expect LegacyVariation |
 | `reference` | unset | Indexed FASTA for VRS normalization when `annotate: false`. Annotation uses the configured genome FASTA instead |
@@ -48,12 +48,14 @@ progress_every: 10000
 
 Equivalent CLI options override YAML values. For example, `--genome hg38 --no-annotate` wins over both keys in the file.
 
+For compatibility with older profiles, `bff2html` is an alias for `browser`. Both produce `browser/index.html` and `browser/variants.sqlite`. Use `browser` in new files. Conflicting values are rejected. The CLI options `--browser` and `--no-browser` override the YAML setting.
+
 ## Annotation Data and Layout
 
 For the maintained bundle, select its root and use the packaged layout:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools vcf -i cohort.vcf.gz --genome hg38
 ```
 

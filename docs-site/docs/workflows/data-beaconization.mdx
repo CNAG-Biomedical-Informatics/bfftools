@@ -1,17 +1,10 @@
 # Tutorial: Beaconize a Dataset
 
-<div className="beaconDocHero">
-  <p className="beaconEyebrow">End-to-end tutorial</p>
-  <h2>Prepare metadata and variants as portable Beacon v2 BFF files.</h2>
-  <p>
-    Start with an XLSX workbook and a VCF, validate each output, and finish with files that can be reviewed or handed to a Beacon implementation.
-  </p>
-  <div className="beaconHeroActions">
-    <a className="button button--primary" href="#1-prepare-metadata">Start tutorial</a>
-    <a className="button button--secondary" href="../getting-started/installation">Install first</a>
-    <a className="button button--secondary" href="../reference/validation-and-reproducibility">Quality checks</a>
-  </div>
-</div>
+import useBaseUrl from '@docusaurus/useBaseUrl';
+
+After [installing BFFtools](../getting-started/installation), prepare the
+[metadata](#1-prepare-metadata) and variants separately. Validate both outputs
+before sharing the BFF files with a Beacon deployment.
 
 You need:
 
@@ -22,24 +15,6 @@ You need:
 :::warning[Research use]
 The toolkit prepares research data and annotations. It is not a medical device and its output must not be used by itself for clinical or medical decisions. See the [full disclaimer](../about/disclaimer).
 :::
-
-<div className="beaconWorkflowBand">
-  <div>
-    <span>Step 1</span>
-    <strong>Map metadata</strong>
-    <strong>Validate BFF entities</strong>
-  </div>
-  <div>
-    <span>Step 2</span>
-    <strong>Convert VCF or TSV</strong>
-    <strong>Write genomicVariations</strong>
-  </div>
-  <div>
-    <span>Step 3</span>
-    <strong>Validate and inspect</strong>
-    <strong>Preserve provenance</strong>
-  </div>
-</div>
 
 ## 1. Prepare Metadata
 
@@ -102,7 +77,7 @@ The workbook above is designed for metadata already arranged in Beacon entity wo
 
 ```text title="Successful metadata validation"
 Beacon schema: v2.3.0
-🧬 BFFtools Validator  v2.3.0.dev0
+🧬 BFFtools Validator  v2.3.0
 Build and validate BFF metadata from XLSX, or validate existing BFF JSON
 
 == 🗂 analyses ==
@@ -137,8 +112,6 @@ Each valid worksheet becomes a deterministic BFF JSON collection in the output d
 ### Diagnose a Failed Workbook Row
 
 The report names the collection, the actual workbook row, and the path in the generated JSON. It is normal to validate repeatedly while mapping a local data model.
-
-<div className="faqList">
 
 <details>
 <summary>The ontology identifier is not a CURIE</summary>
@@ -175,8 +148,6 @@ row 2: diseases.0.ageOfOnset: ... is valid under each of ...
 
 </details>
 
-</div>
-
 Values beginning with `[` or `{` must be valid JSON. Unicode is supported, but pasted non-breaking spaces, typographic quotes, and invisible control characters can make a cell difficult to diagnose. Correct the workbook and rerun without `--ignore-validation` before using the output.
 
 The CINECA workbook produces six collections: `analyses.json`, `biosamples.json`, `cohorts.json`, `datasets.json`, `individuals.json`, and `runs.json`.
@@ -186,7 +157,7 @@ The CINECA workbook produces six collections: `analyses.json`, `biosamples.json`
 Most raw VCFs should use the fully configured annotation workflow:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools vcf \
   -i cohort.vcf.gz \
   --genome hg38 \
@@ -236,7 +207,9 @@ bfftools vcf \
 This option skips bcftools normalization as well as annotation. The input must already contain **one ALT allele per record**. Split multiallelic records before conversion; otherwise genotype allele indexes and allele-specific annotations cannot be mapped reliably.
 :::
 
-:::info[CINECA chr22 observed benchmark]
+:::info[CINECA chr22 benchmark (2.0.13)]
+These measurements used LegacyVariation and the earlier panel-only HTML report. They do not measure VRS normalization or SQLite indexing.
+
 On a 6-core ARM64 Linux workstation, an end-to-end run completed in **13 minutes 52 seconds**. It normalized 1,103,547 source records into 1,110,240 records, applied SnpEff, dbNSFP, ClinVar, and COSMIC annotations, produced 1,109,368 BFF records for 2,504 samples, and generated a standalone report containing 14,305 panel-matched variants.
 
 Measured separately on the same workstation, the single-process converter processed the already annotated VCF in **1 minute 47 seconds** with about **20 MB peak RAM**. That VCF uses `FORMAT=GT`; multi-field sample values such as `GT:DP:AD` require additional parsing and may take longer. Browser generation took **44 seconds** with about **22 MB peak RAM**. These are observed timings rather than hardware-independent guarantees; CPU, storage, compression, reference versions, and annotation settings materially affect runtime.
@@ -247,8 +220,6 @@ Resource versions materially affect output and must be recorded with every annot
 ### Diagnose a Failed VCF Run
 
 Start with the log path printed by `bfftools`; the generated stage script records the exact command that failed.
-
-<div className="faqList">
 
 <details>
 <summary>The VCF has no usable SnpEff ANN header</summary>
@@ -292,8 +263,6 @@ Runs never overwrite an existing project directory. Choose a new path with `-o`,
 
 </details>
 
-</div>
-
 :::warning[Plan working storage]
 Annotation retains normalized, SnpEff, dbNSFP, ClinVar, and COSMIC VCF intermediates plus the final BFF JSON. Reserve up to **10 times the compressed input VCF size** as a planning estimate, in addition to the annotation bundle. Preserve the final annotated VCF, logs, scripts, checksums, and resource versions before deleting intermediates.
 :::
@@ -332,7 +301,13 @@ bfftools validate \
 
 ## 4. Inspect and Hand Off
 
-Generate the standalone **BFFtools Browser** during conversion:
+Review the file from step 3 without repeating annotation or conversion:
+
+```bash
+bfftools browser -i cohort-bff/vcf/genomicVariationsVcf.json.gz -o browser
+```
+
+For a new conversion, add `--browser` to generate the same files in the project's `browser/` directory:
 
 ```bash
 bfftools vcf -i cohort.vcf.gz \
@@ -340,11 +315,16 @@ bfftools vcf -i cohort.vcf.gz \
   --browser -o cohort-bff-browser
 ```
 
-Open the generated HTML file directly. The adjacent `browser/README.txt` records the exact filename and an optional local HTTP-server command. The report includes searching, sorting, column controls, pagination for large tables, gene panels, a structured variant inspector, and assembly-aware links to external variant databases.
+Open `browser/index.html`, choose **Open database** and select the adjacent `variants.sqlite`. Search for a gene symbol or region, then select a row to compare its annotations, sample calls and underlying BFF. Closing the inspector preserves the filters and page.
 
-Click any row to open the variant inspector without leaving the table. It groups the clinical interpretation, variant definition, external evidence links, matched panels, and carrier genotypes while preserving the current filters and page. Categorical values retain the same color semantics used in the table.
+<figure>
+  <a href={useBaseUrl('/img/bff-variant-detail-inspector.png')}>
+    <img src={useBaseUrl('/img/bff-variant-detail-inspector.png')} alt="BFFtools inspector showing a chromosome 22 variant with molecular effects, ClinVar classification and Beacon clinical relevance" />
+  </a>
+  <figcaption>Review the source annotation alongside the value mapped to Beacon.</figcaption>
+</figure>
 
-![BFFtools Browser variant inspector showing a pathogenic variant with colored impact, clinical relevance, molecular effect, type, and filter labels](/img/bff-variant-detail-inspector.png)
+The [variant browser guide](variant-browser.md) covers gene panels, frequency filters, search syntax and exports.
 
 Before handing the BFF files to a Beacon implementation, confirm:
 

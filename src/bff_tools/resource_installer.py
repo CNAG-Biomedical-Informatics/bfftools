@@ -4,6 +4,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -11,8 +12,9 @@ from .config import DATA_ROOT_ENV
 
 
 BUNDLE_REVISION = "r3"
-BUNDLE_NAME = "beacon2-cbi-tools-data-r3.tar.gz"
-CHECKSUM_NAME = f"{BUNDLE_NAME}.md5"
+BUNDLE_NAME = f"bfftools-data-{BUNDLE_REVISION}.tar.gz"
+CHECKSUM_NAME = f"{BUNDLE_NAME}.sha256"
+MANIFEST_SHA256 = "585359784c8ce08d496d0e5e62bf250d3ad9779befabdb4299ecb6deda1c9c6c"
 PART_NAMES = tuple(f"{BUNDLE_NAME}.part-{index:02d}" for index in range(7))
 FOLDER_URL = "https://drive.google.com/drive/folders/1dGSM-0F-855NjkDCkyIPCYItCF9hragT"
 BUNDLE_FILES = {
@@ -26,7 +28,7 @@ BUNDLE_FILES = {
     PART_NAMES[6]: "1qqmz7sK5B_CP8IyBvVhQqyAnaPTpmk1J",
 }
 EXPECTED_DIRECTORIES = ("databases", "soft")
-INSTALL_MARKER = ".beacon2-cbi-tools-data-r3.installed"
+INSTALL_MARKER = f".bfftools-data-{BUNDLE_REVISION}.installed"
 
 
 class ResourceInstallError(RuntimeError):
@@ -49,6 +51,7 @@ def resolve_data_directory(value: str | None = None) -> Path:
 def print_download_links() -> None:
     print(f"BFFtools annotation bundle {BUNDLE_REVISION}")
     print(f"Folder: {FOLDER_URL}")
+    print(f"Manifest SHA-256: {MANIFEST_SHA256}")
     for filename, file_id in BUNDLE_FILES.items():
         print(f"{filename}\n  {google_drive_url(file_id)}")
 
@@ -70,99 +73,84 @@ def _gdown_download(url: str, destination: Path) -> object:
         ) from exc
 
 
-def download_missing_files(
+def download_if_missing(
     data_dir: Path,
+    filename: str,
     *,
     downloader: Callable[[str, Path], object] = _gdown_download,
-) -> None:
-    data_dir.mkdir(parents=True, exist_ok=True)
-    for filename, file_id in BUNDLE_FILES.items():
-        destination = data_dir / filename
-        if destination.is_file() and destination.stat().st_size > 0:
-            print(f"Found {filename}; skipping download")
-            continue
-        if destination.exists():
-            destination.unlink()
-        print(f"Downloading {filename}")
-        result = downloader(google_drive_url(file_id), destination)
-        if result is None or not destination.is_file() or destination.stat().st_size == 0:
-            raise ResourceInstallError(
-                f"Download failed for {filename}. Use --print-links for manual download."
-            )
+) -> Path:
+    destination = data_dir / filename
+    if destination.is_file() and destination.stat().st_size > 0:
+        print(f"Found {filename}; skipping download")
+        return destination
+    if destination.exists():
+        destination.unlink()
+    print(f"Downloading {filename}")
+    result = downloader(google_drive_url(BUNDLE_FILES[filename]), destination)
+    if result is None or not destination.is_file() or destination.stat().st_size == 0:
+        raise ResourceInstallError(
+            f"Download failed for {filename}. Use --print-links for manual download."
+        )
+    return destination
 
 
 def read_part_checksums(path: Path) -> dict[str, str]:
+    # Authenticate the small manifest before downloading any multi-GB parts.
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        with path.open("rb") as handle:
+            manifest = handle.read(4096)
     except OSError as exc:
         raise ResourceInstallError(f"Cannot read checksum manifest {path}: {exc}") from exc
-
-    checksums: dict[str, str] = {}
-    for line in lines:
-        fields = line.strip().split(maxsplit=1)
-        if len(fields) != 2 or len(fields[0]) != 32:
-            continue
-        filename = Path(fields[1].lstrip("*").strip()).name
-        checksums[filename] = fields[0].lower()
-
-    missing = [name for name in PART_NAMES if name not in checksums]
-    if missing:
+    if hashlib.sha256(manifest).hexdigest() != MANIFEST_SHA256:
         raise ResourceInstallError(
-            "Checksum manifest does not cover all archive parts: " + ", ".join(missing)
+            f"SHA-256 mismatch for {path.name}. Remove only this manifest and rerun "
+            "bfftools install-resources."
         )
+    checksums = {}
+    for line in manifest.decode("ascii").splitlines():
+        digest, filename = line.split()
+        checksums[filename] = digest
+    if set(checksums) != set(PART_NAMES):
+        raise ResourceInstallError("Checksum manifest does not cover all archive parts")
     return checksums
 
 
-def file_md5(path: Path) -> str:
-    digest = hashlib.md5(usedforsecurity=False)
-    try:
-        with path.open("rb") as handle:
-            while chunk := handle.read(8 * 1024 * 1024):
-                digest.update(chunk)
-    except OSError as exc:
-        raise ResourceInstallError(f"Cannot read bundle part {path}: {exc}") from exc
-    return digest.hexdigest()
-
-
-def verify_parts(data_dir: Path) -> None:
-    checksums = read_part_checksums(data_dir / CHECKSUM_NAME)
-    for part_name in PART_NAMES:
-        part = data_dir / part_name
-        if not part.is_file():
-            raise ResourceInstallError(f"Missing bundle part: {part}")
-        print(f"Verifying {part_name}", flush=True)
-        observed = file_md5(part)
-        if observed != checksums[part_name]:
-            raise ResourceInstallError(
-                f"Checksum failed for {part_name}: expected {checksums[part_name]}, "
-                f"observed {observed}"
-            )
-    print("All bundle-part checksums passed")
-
-
-def assemble_archive(data_dir: Path) -> Path:
+def assemble_archive(data_dir: Path, checksums: dict[str, str]) -> Path:
     archive = data_dir / BUNDLE_NAME
-    expected_size = sum((data_dir / name).stat().st_size for name in PART_NAMES)
-    if archive.is_file() and archive.stat().st_size == expected_size:
-        print(f"Found assembled {BUNDLE_NAME}; skipping assembly")
-        return archive
-
-    temporary = data_dir / f".{BUNDLE_NAME}.tmp"
-    if temporary.exists():
-        temporary.unlink()
+    temporary = None
     print(f"Assembling {BUNDLE_NAME}")
     try:
-        with temporary.open("wb") as output:
-            for part_name in PART_NAMES:
-                print(f"  adding {part_name}", flush=True)
-                with (data_dir / part_name).open("rb") as source:
-                    shutil.copyfileobj(source, output, length=8 * 1024 * 1024)
+        with tempfile.NamedTemporaryFile(
+            dir=data_dir, prefix=f".{BUNDLE_NAME}.", suffix=".tmp", delete=False
+        ) as output:
+            temporary = Path(output.name)
+            for name in PART_NAMES:
+                print(f"  verifying {name} (SHA-256)", flush=True)
+                digest = hashlib.sha256()
+                with (data_dir / name).open("rb") as source:
+                    while chunk := source.read(8 * 1024 * 1024):
+                        digest.update(chunk)
+                        output.write(chunk)
+                if digest.hexdigest() != checksums[name]:
+                    raise ResourceInstallError(
+                        f"SHA-256 mismatch for {name}. Remove only this part and rerun "
+                        "bfftools install-resources."
+                    )
         temporary.replace(archive)
     except OSError as exc:
-        if temporary.exists():
-            temporary.unlink()
         raise ResourceInstallError(f"Cannot assemble {archive}: {exc}") from exc
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    print("All bundle-part SHA-256 checksums passed")
     return archive
+
+
+def bundle_marker(data_dir: Path) -> Path:
+    marker = data_dir / INSTALL_MARKER
+    # r3 was renamed without changing the extracted databases or executables.
+    previous = data_dir / ".beacon2-cbi-tools-data-r3.installed"
+    return previous if not marker.exists() and previous.is_file() else marker
 
 
 def layout_is_ready(data_dir: Path) -> bool:
@@ -192,8 +180,10 @@ def extract_archive(
 
 def install_resources(data_dir: Path) -> Path:
     data_dir.mkdir(parents=True, exist_ok=True)
-    marker = data_dir / INSTALL_MARKER
+    marker = bundle_marker(data_dir)
     if marker.is_file() and layout_is_ready(data_dir):
+        if marker.read_text(encoding="utf-8").strip() != BUNDLE_REVISION:
+            raise ResourceInstallError(f"Unexpected bundle revision in {marker}")
         (data_dir / "tmp").mkdir(exist_ok=True)
         print(f"Annotation resources already installed in {data_dir}")
         return data_dir
@@ -203,12 +193,14 @@ def install_resources(data_dir: Path) -> Path:
             "Install r3 into a clean directory to avoid retaining files from an older bundle."
         )
 
-    download_missing_files(data_dir)
-    verify_parts(data_dir)
-    archive = assemble_archive(data_dir)
+    manifest = download_if_missing(data_dir, CHECKSUM_NAME)
+    checksums = read_part_checksums(manifest)
+    for name in PART_NAMES:
+        download_if_missing(data_dir, name)
+    archive = assemble_archive(data_dir, checksums)
     extract_archive(archive, data_dir)
     (data_dir / "tmp").mkdir(exist_ok=True)
-    marker.write_text(f"{BUNDLE_REVISION}\n", encoding="utf-8")
+    (data_dir / INSTALL_MARKER).write_text(f"{BUNDLE_REVISION}\n", encoding="utf-8")
     print(f"Annotation resources installed in {data_dir}")
     print(f"Set {DATA_ROOT_ENV}={data_dir}")
     return data_dir

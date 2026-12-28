@@ -16,6 +16,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 import bff_tools.vcf2bff as vcf2bff  # noqa: E402
+from bff_tools.validator import packaged_schema_dir, validate_inputs  # noqa: E402
 
 
 ANN_FIELDS = (
@@ -201,48 +202,96 @@ class VcfMappingTests(unittest.TestCase):
             ],
         )
 
-    def test_identifier_precedence_and_fallbacks(self) -> None:
-        variant = {"CHROM": "22", "POS": "100", "REF": "A", "ALT": "G"}
-        cases = (
-            (
-                {
-                    "dbNSFP_clinvar_hgvs": "NC_000022.10:g.100A>G",
-                    "CLINVAR_CLNHGVS": "ignored",
-                },
-                "NC_000022.10:g.100A>G",
-            ),
-            ({"CLINVAR_CLNHGVS": "NC_000022.11:g.101A>G"}, "NC_000022.11:g.101A>G"),
-            ({"dbNSFP_Ensembl_geneid": "ENSG1,ENSG2"}, "ENSG1:g.100A>G"),
-            ({}, "22:g.100A>G"),
-        )
-        for info, expected in cases:
-            with self.subTest(info=info):
-                self.assertEqual(
-                    vcf2bff.map_identifiers(variant, info)["genomicHGVSId"],
-                    expected,
-                )
+    def test_genomic_hgvs_comes_only_from_the_assembly_specific_clinvar_vcf(self) -> None:
+        # CINECA chr22: TANGO2 has both annotations; SERPIND1 only has dbNSFP.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_vcf(Path(tmp), [
+                "22\t20030915\t.\tC\tT\t.\tPASS\t"
+                f"ANN={snpeff_annotation('T', gene='TANGO2')};"
+                "dbNSFP_clinvar_hgvs=NC_000022.11:g.20043392C>T;"
+                "CLINVAR_CLNHGVS=NC_000022.10:g.20030915C>T\tGT\t0/1\t0/0",
+                "22\t21138428\t.\tT\tA\t.\tPASS\t"
+                f"ANN={snpeff_annotation('A', gene='SERPIND1')};"
+                "dbNSFP_clinvar_hgvs=NC_000022.11:g.20784140T>A;"
+                "dbNSFP_clinvar_id=809325\tGT\t0/0\t0/1",
+            ])
+            for fmt in ("vrs", "legacy"):
+                with self.subTest(variation_format=fmt):
+                    tango2, serpind1 = vcf2bff.iter_bff_records(
+                        path, genome="hs37", dataset_id="test", provenance={}, variation_format=fmt
+                    )
+                    self.assertEqual(
+                        tango2["identifiers"]["genomicHGVSId"], "NC_000022.10:g.20030915C>T"
+                    )
+                    self.assertNotIn("genomicHGVSId", serpind1["identifiers"])
+                    self.assertEqual(serpind1["identifiers"]["clinvarVariantId"], "clinvar:809325")
+                    if fmt == "legacy":
+                        self.assertEqual(
+                            tango2["variation"]["location"]["sequence_id"],
+                            "HGVSid:NC_000022.10:g.20030915C>T",
+                        )
+                        self.assertEqual(
+                            serpind1["variation"]["location"]["sequence_id"],
+                            "HGVSid:22:g.21138428T>A",
+                        )
 
-    def test_clinvar_per_transcript_ids_are_unique_in_vrs_only(self) -> None:
+    def test_missing_clinvar_hgvs_is_not_synthesized(self) -> None:
+        variant = {"CHROM": "22", "POS": "100", "REF": "A", "ALT": "G"}
+        for value in ("", "."):
+            with self.subTest(value=value):
+                info = {"CLINVAR_CLNHGVS": value, "dbNSFP_Ensembl_geneid": "ENSG1,ENSG2"}
+                self.assertNotIn("genomicHGVSId", vcf2bff.map_identifiers(variant, info))
+
+    def test_repeated_clinvar_id_is_single_valued_in_both_formats(self) -> None:
+        info = (
+            f"ANN={snpeff_annotation('C')};dbNSFP_clinvar_id=731373,731373;"
+            "dbNSFP_HGVSp_snpEff=p.His1Arg,p.Ile2Val;dbNSFP_Ensembl_proteinid=ENSP1,ENSP2"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_vcf(
+                Path(tmp), [f"22\t50656736\t.\tT\tC\t.\tPASS\t{info}\tGT\t0/1\t0/0"]
+            )
+            for fmt, schema in (("legacy", "2.0.0"), ("vrs", "2.3.0")):
+                with self.subTest(variation_format=fmt):
+                    output, count = vcf2bff.convert_vcf(
+                        path, Path(tmp), genome="hs37", dataset_id="test",
+                        project_dir="clinvar", threads=1, variation_format=fmt,
+                    )
+                    self.assertEqual(count, 1)
+                    result = validate_inputs(
+                        [output], schema_dir=packaged_schema_dir(schema), streamed_genomic=True
+                    )
+                    self.assertTrue(result.ok, result.issues)
+                    self.assertEqual(result.checked, 1)
+                    with gzip.open(output, "rt") as handle:
+                        record, = json.load(handle)
+                    ids = record["identifiers"]
+                    self.assertEqual(ids["clinvarVariantId"], "clinvar:731373")
+                    alternative, = ids["variantAlternativeIds"]
+                    self.assertEqual(alternative["id"], "ClinVar:731373")
+                    self.assertEqual(
+                        alternative["reference"], "https://www.ncbi.nlm.nih.gov/clinvar/variation/731373"
+                    )
+                    self.assertEqual(ids["proteinHGVSIds"], ["ENSP1:p.His1Arg", "ENSP2:p.Ile2Val"])
+
+    def test_distinct_clinvar_ids_are_retained_only_as_alternatives(self) -> None:
         variant = {"CHROM": "22", "POS": "100", "REF": "C", "ALT": "T"}
-        repeated = {"dbNSFP_clinvar_id": "777662,777662"}
-        ids = vcf2bff.map_identifiers(variant, repeated)
-        self.assertEqual(ids["clinvarVariantId"], "clinvar:777662")
-        self.assertEqual(len(ids["variantAlternativeIds"]), 1)
-        legacy = vcf2bff.map_identifiers(variant, repeated, legacy=True)
-        self.assertEqual(legacy["clinvarVariantId"], "clinvar:777662,777662")
         distinct = vcf2bff.map_identifiers(variant, {"dbNSFP_clinvar_id": "12,34,.,12"})
         self.assertNotIn("clinvarVariantId", distinct)
         self.assertEqual(
             [entry["id"] for entry in distinct["variantAlternativeIds"]],
             ["ClinVar:12", "ClinVar:34"],
         )
+        empty = vcf2bff.map_identifiers(variant, {"dbNSFP_clinvar_id": ".,,."})
+        self.assertNotIn("clinvarVariantId", empty)
+        self.assertNotIn("variantAlternativeIds", empty)
 
     def test_external_and_transcript_identifiers_require_complete_pairs(self) -> None:
         variant = {"CHROM": "22", "POS": "100", "REF": "A", "ALT": "G"}
         identifiers = vcf2bff.map_identifiers(
             variant,
             {
-                "dbNSFP_clinvar_hgvs": "NC_000022.10:g.100A>G",
+                "CLINVAR_CLNHGVS": "NC_000022.10:g.100A>G",
                 "dbNSFP_clinvar_id": "123",
                 "dbNSFP_rs_dbSNP151": "rs456",
                 "dbNSFP_HGVSp_snpEff": "p.Ala1Gly,p.Ala2Gly",
@@ -305,6 +354,7 @@ class VcfMappingTests(unittest.TestCase):
                         },
                         "effect": {"id": "MedGen:C1", "label": "Condition_one"},
                         "clinicalRelevance": "likely pathogenic",
+                        "_CLINVAR_CLNSIG": "Likely_pathogenic/Pathogenic",
                         "_CLINVAR_CLNSIGINCL": "123:Pathogenic",
                         "_CLINVAR_ALLELEID": "456",
                         "annotatedWith": annotated_with,
@@ -326,6 +376,22 @@ class VcfMappingTests(unittest.TestCase):
             "clinicalRelevance",
             unsupported["clinicalInterpretations"][0],
         )
+
+    def test_clinvar_source_and_conflicts_are_preserved_without_changing_legacy(self) -> None:
+        raw = {
+            "CLINVAR_CLNSIG": "Conflicting_classifications_of_pathogenicity",
+            "CLINVAR_CLNREVSTAT": "criteria_provided,conflicting_classifications",
+            "CLINVAR_CLNSIGCONF": "Benign(2)|Uncertain_significance(1)",
+        }
+        expected = {"_" + k: v for k, v in raw.items()}
+        self.assertEqual(vcf2bff.map_variant_level_data(raw, {}), expected)
+        self.assertEqual(vcf2bff.map_variant_level_data(raw, {}, preserve_clinvar=False), {})
+        info = {**raw, "CLINVAR_CLNDN": "Condition", "CLINVAR_CLNDISDB": "MedGen:C1"}
+        result = vcf2bff.map_variant_level_data(info, {})["clinicalInterpretations"][0]
+        self.assertNotIn("clinicalRelevance", result)
+        self.assertEqual({key: result[key] for key in expected}, expected)
+        legacy = vcf2bff.map_variant_level_data(info, {}, preserve_clinvar=False)
+        self.assertFalse(expected.keys() & legacy["clinicalInterpretations"][0].keys())
 
     def test_complete_record_mapping_has_explicit_coordinates_types_and_quality(self) -> None:
         record = vcf2bff.map_record(
@@ -378,7 +444,6 @@ class VcfMappingTests(unittest.TestCase):
                         },
                     }
                 ],
-                "identifiers": {"genomicHGVSId": "22:g.100A>T"},
                 "molecularAttributes": {
                     "geneIds": ["GENE1"],
                     "aminoacidChanges": ["Gly1Val"],
@@ -481,7 +546,7 @@ class VcfMappingTests(unittest.TestCase):
 
         self.assertEqual(record["_position"]["refseqId"], "X")
         self.assertEqual(record["variantInternalId"], "chrX_10_A_G")
-        self.assertEqual(record["identifiers"]["genomicHGVSId"], "X:g.10A>G")
+        self.assertNotIn("identifiers", record)
 
     def test_gt_only_mapping_exercises_sparse_dense_and_truncated_inputs(self) -> None:
         self.assertEqual(vcf2bff.map_case_level_data("0/0\t./.", ("a", "b"), "GT"), [])
@@ -532,6 +597,40 @@ class VcfMappingTests(unittest.TestCase):
                 },
             ],
         )
+
+    def test_multifield_scan_selects_only_carriers_and_keeps_sample_positions(self) -> None:
+        samples = ["first", "ref", "missing", "haploid", "last"]
+        calls = ["1/1:11:0", "0/0:11:1", "./.:1:11", "1:7", "0|1:5:09"]
+        for genotypes in (calls, "\t".join(calls)):
+            with self.subTest(payload=type(genotypes).__name__):
+                result = vcf2bff.map_case_level_data(genotypes, samples, "GT:GQ:DP")
+                self.assertEqual(
+                    [(c["biosampleId"], c["zygosity"]["label"], c.get("depth")) for c in result],
+                    [("first", "1/1", "0"), ("haploid", "1", None), ("last", "0|1", "09")],
+                )
+                self.assertNotIn("depth", result[1])
+        self.assertEqual(vcf2bff.map_case_level_data("0/0:11\t0/1:8", ["a"], "GT:DP"), [])
+
+    def test_repeated_format_keys_use_last_nonempty_value(self) -> None:
+        result = vcf2bff.map_case_level_data(
+            "0/1:7:1|0:23\t1/1:0::\t1/1:::", ["a", "b", "c"], "GT:DP:GT:DP"
+        )
+        self.assertEqual(
+            [(c["zygosity"]["label"], c.get("depth")) for c in result],
+            [("1|0", "23"), ("1/1", "0"), ("1/1", None)],
+        )
+
+    def test_iterated_zygosity_is_independent_between_samples_and_records(self) -> None:
+        info = f"ANN={snpeff_annotation('C')}"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_vcf(
+                Path(tmp),
+                [f"22\t{pos}\t.\tT\tC\t.\tPASS\t{info}\tGT\t0/1\t0/1" for pos in (10, 11)],
+            )
+            a, b = vcf2bff.iter_bff_records(path, genome="hs37", dataset_id="test", provenance={})
+        a["caseLevelData"][0]["zygosity"]["label"] = "changed"
+        self.assertEqual(a["caseLevelData"][1]["zygosity"]["label"], "0/1")
+        self.assertEqual(b["caseLevelData"][0]["zygosity"]["label"], "0/1")
 
     def test_stream_conversion_infers_types_and_skips_unsupported_records(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -8,6 +8,8 @@ const sidebars: SidebarsConfig = {
       label: 'Get Started',
       items: [
         'getting-started/installation',
+        'getting-started/quick-start',
+        'reference/supported-data',
         {
           type: 'category',
           label: 'Installation Paths',
@@ -18,7 +20,6 @@ const sidebars: SidebarsConfig = {
           ],
         },
         'getting-started/annotation-data',
-        'getting-started/quick-start',
       ],
     },
     {
@@ -30,6 +31,7 @@ const sidebars: SidebarsConfig = {
           id: 'workflows/data-beaconization',
           label: 'End-to-End Tutorial',
         },
+        'workflows/variant-browser',
         {
           type: 'doc',
           id: 'examples/hg38',
@@ -45,7 +47,6 @@ const sidebars: SidebarsConfig = {
           label: 'CINECA Synthetic Cohort',
           href: 'https://github.com/CNAG-Biomedical-Informatics/bfftools/tree/main/CINECA_synthetic_cohort_EUROPE_UK1',
         },
-        'reference/supported-data',
       ],
     },
     {

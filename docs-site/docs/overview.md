@@ -4,58 +4,21 @@ title: Overview
 
 import useBaseUrl from '@docusaurus/useBaseUrl';
 
-<div className="beaconDocHero">
-  <p className="beaconEyebrow">Beacon v2 data preparation</p>
-  <h2>Turn metadata and genomic files into portable BFF collections.</h2>
-  <p>
-    Build and validate BFF metadata from XLSX, validate existing JSON, convert genomic data, and inspect the result before connecting it to a Beacon implementation.
-  </p>
-  <div className="beaconHeroActions">
-    <a className="button button--primary" href="workflows/data-beaconization">Start the tutorial</a>
-    <a className="button button--secondary" href="getting-started/quick-start">Quick start</a>
-    <a className="button button--secondary" href="reference/supported-data">Supported data</a>
-  </div>
-</div>
+**BFFtools** converts metadata and genomic variants into Beacon Friendly Format (BFF) collections for **Beacon 2.3.0**. You can validate and inspect the files locally. Storage and the Beacon API are separate.
 
-**BFFtools** prepares and validates Beacon Friendly Format (BFF) data for Beacon v2. The command-line interface is `bfftools`.
+For existing Beacon 2.0.0 collections, use [`bfftools validate --schema-version 2.0.0`](reference/validation-and-reproducibility.md#schema-versions).
 
-<div className="beaconFlowDiagramFrame">
-  <img
-    className="beaconFlowDiagram"
-    src={useBaseUrl('/img/beaconization-workflow.svg')}
-    alt="Flow from metadata, VCF, and SNP-array inputs through bfftools to portable BFF files, followed by an independently deployed storage layer and Beacon API"
-  />
-</div>
+Run the [packaged demo](getting-started/quick-start.md) without external resources, or follow the [end-to-end tutorial](workflows/data-beaconization.mdx) with your own data.
 
-## Choose a Starting Point
-
-<div className="beaconPathGrid">
-  <a href="getting-started/quick-start">
-    <span>Two minutes</span>
-    <h3>Run the packaged demo</h3>
-    <p>Convert an annotated VCF, validate BFF, and open the standalone browser without external resources.</p>
+<figure>
+  <a href={useBaseUrl('/img/beaconization-workflow.svg')}>
+    <img
+      src={useBaseUrl('/img/beaconization-workflow.svg')}
+      alt="XLSX and JSON metadata, VCF and SNP arrays pass through BFFtools to produce BFF collections for review or deployment. Open the full-size diagram."
+    />
   </a>
-  <a href="workflows/data-beaconization">
-    <span>Complete workflow</span>
-    <h3>Beaconize a dataset</h3>
-    <p>Follow metadata and variants from source files through validation and review.</p>
-  </a>
-  <a href="reference/validation-and-reproducibility">
-    <span>Quality control</span>
-    <h3>Build trust in the output</h3>
-    <p>Check schema results, provenance, biological assumptions, and reproducibility.</p>
-  </a>
-  <a href="examples/hg38">
-    <span>Worked input</span>
-    <h3>Run the GRCh38 example</h3>
-    <p>Recreate and beaconize the included 1000 Genomes chromosome 22 subset.</p>
-  </a>
-  <a href="troubleshooting/faq">
-    <span>Help</span>
-    <h3>Resolve a failed run</h3>
-    <p>Find focused answers for workbooks, VCF conversion, annotation, and reports.</p>
-  </a>
-</div>
+  <figcaption>BFFtools produces the files on the left. The Beacon implementation on the right determines how to store and serve them.</figcaption>
+</figure>
 
 ## Core Commands
 
@@ -66,8 +29,17 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 | `bfftools validate` | Build and validate BFF metadata from XLSX, or validate existing BFF JSON |
 | `bfftools vcf` | Convert a VCF or VCF.gz file into BFF `genomicVariations` |
 | `bfftools tsv` | Convert supported SNP-array text data through VCF into BFF |
+| `bfftools browser` | Inspect an existing `genomicVariations` collection locally without running annotation again |
 
 Raw VCF and SNP-array workflows require the [full annotation data](getting-started/annotation-data.md) to add ANN, dbNSFP, ClinVar, and COSMIC fields before conversion. Annotation is enabled by default. Use `--no-annotate` only for a VCF that already contains a compatible SnpEff `ANN` header and annotations.
+
+## Working with BFF
+
+- [Supported data](reference/supported-data.md): check file formats, reference assemblies and required annotations.
+- [GRCh38 example](examples/hg38.mdx): reproduce a run with a 1000 Genomes chromosome 22 subset.
+- [Variant browser](workflows/variant-browser.md): filter a cohort or inspect a single record.
+- [Validation and reproducibility](reference/validation-and-reproducibility.md): check provenance and biological assumptions.
+- [FAQ](troubleshooting/faq.md): resolve failed conversions or validation errors.
 
 :::warning[Research use]
 The toolkit prepares and validates data structures. It does not establish clinical validity and must not be used by itself for medical decisions.

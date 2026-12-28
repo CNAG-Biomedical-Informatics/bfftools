@@ -59,7 +59,7 @@ From this directory, rebuild either set of 10,018 metadata records:
 ```yaml
 genome: hs37
 annotate: true
-bff2html: false
+browser: false
 datasetid: CINECA_synthetic_cohort_EUROPE_UK1
 projectdir: cineca_uk1
 ```
@@ -74,13 +74,10 @@ projectdir: cineca_uk1
   -t 4
 ```
 
-Annotation runtime depends heavily on Java, storage, and the configured SnpEff/SnpSift databases. As a separate conversion-only benchmark, the fully annotated 2,504-sample chr22 VCF was converted on a 6-core ARM64 Linux workstation in 1 minute 47 seconds with about 20 MB peak RAM. It contained 1,110,240 source records and produced 1,109,368 BFF records.
-
 #### OUTPUT
 
-The downloadable output was generated with LegacyVariation. To compare against it, add `--variation-format legacy` to the command above. The default VRS output has a different `variation` structure.
+The [BFFtools 2.3.0 reference output](https://drive.google.com/file/d/1zrzjvGWkMDZBYOt8Q12SeHDseWsLkpFe/view?usp=sharing) contains **1,109,368 VRS Alleles** from 2,504 samples (GRCh37/hs37d5). Download `genomicVariationsVcf.json.gz` to [explore the variants offline](https://cnag-biomedical-informatics.github.io/bfftools/docs/workflows/variant-browser/) without rerunning annotation.
 
-- **Genomic Variations Collection:** `genomicVariationsVcf.json.gz`
-  - [Link to BFF File](https://drive.google.com/file/d/1zrzjvGWkMDZBYOt8Q12SeHDseWsLkpFe/view?usp=sharing)
+Use [`SHA256SUMS`](https://drive.google.com/file/d/1lLIJxQtnzJBbWpAZZrXPU9vDWJvEurbW/view?usp=drivesdk) in the [download folder](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM) to verify the downloaded files. To check a new conversion, follow the [validation and comparison commands](https://cnag-biomedical-informatics.github.io/bfftools/docs/reference/validation-and-reproducibility/#full-cineca-release-fixture).
 
 The workbook and its six BFF collections are committed as a 10,018-record validator parity dataset. The complete chr22 VCF is a local release-acceptance input because it is too large for Git and is not included in the PyPI distribution.

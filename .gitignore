@@ -9,6 +9,7 @@ __pycache__/
 coverage.xml
 .venv/
 /build/
+/tools/browser/node_modules/
 /dist/
 /htmlcov/
 bck/

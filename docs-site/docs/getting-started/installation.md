@@ -4,13 +4,13 @@ title: Install
 
 **BFFtools** provides the `bfftools` command. Existing scripts can keep using `bff-tools`.
 
-:::note[Which version do I need?]
-For the new command and Beacon 2.3.0 validation, [install from source](from-source). The published 2.0.13 package and image use the name `beacon2-cbi-tools` and provide only the `bff-tools` command.
+:::note[Upgrading from 2.0.13]
+Install `bfftools` in a fresh environment. It shares the `bff_tools` module and `bff-tools` launcher with `beacon2-cbi-tools`. An extracted r3 bundle still works. For new downloads, use the 2.3.0 installer, which checks the renamed parts with SHA-256.
 :::
 
 | Environment | Recommended path | Why |
 |---|---|---|
-| Python environment | [PyPI](https://pypi.org/project/beacon2-cbi-tools/) | Smallest installation for validation, pre-annotated VCF conversion, and standalone report generation |
+| Python environment | [PyPI](https://pypi.org/project/bfftools/) | Smallest installation for validation, pre-annotated VCF conversion, and standalone report generation |
 | HPC cluster | [Apptainer / Singularity](apptainer) | No daemon or root runtime; immutable image works with schedulers and bind-mounted reference data |
 | Workstation or server | [Docker](docker) | Reproducible dependencies and the shortest setup when Docker is available |
 | Managed host or module stack | [From source](from-source) | Direct control over Python, Java, bcftools, and scheduler modules |
@@ -25,12 +25,10 @@ Create an isolated Python environment and install the published package:
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install --upgrade pip
-python3 -m pip install beacon2-cbi-tools==2.0.13
-bff-tools --version
-bff-tools doctor
+python3 -m pip install bfftools==2.3.0
+bfftools --version
+bfftools doctor
 ```
-
-The new PyPI distribution will be called `bfftools`. Use a fresh environment when switching from `beacon2-cbi-tools` because both distributions install the same Python module and `bff-tools` launcher.
 
 Before installing external annotation data, `doctor` should finish with `CORE READY (annotation not configured)`. This is a successful result: metadata validation, compatible pre-annotated VCF conversion, and standalone browser generation are available.
 
@@ -39,8 +37,8 @@ The PyPI package provides the Python application, bundle installer, default anno
 Install and select that bundle without editing anything under `site-packages`:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
-bff-tools install-resources
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
+bfftools install-resources
 ```
 
 ## Two Installation Layers
@@ -60,7 +58,7 @@ Metadata validation can run after layer 1. Raw VCF and TSV conversion requires b
 
 ## Verify the Application
 
-Run these checks with `bfftools` (or `bff-tools` on 2.0.13):
+Run these checks after installation:
 
 ```bash
 bfftools --version

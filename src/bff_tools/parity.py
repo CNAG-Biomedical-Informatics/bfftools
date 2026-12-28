@@ -80,10 +80,13 @@ def iter_streamed_bff(path: Path) -> Iterator[Any]:
 
             started = False
             closed = False
+            comma = None
             for line_number, raw_line in enumerate(handle, start=1):
                 line = raw_line.strip()
                 if not line:
                     continue
+                if closed:
+                    raise ParityError(f"Unexpected data after JSON array on line {line_number} of {path}")
                 if not started:
                     if line.startswith(b"[") and line.endswith(b"]") and line != b"[":
                         try:
@@ -97,15 +100,20 @@ def iter_streamed_bff(path: Path) -> Iterator[Any]:
                         yield from records
                         started = True
                         closed = True
-                        break
+                        continue
                     if line != b"[":
                         raise ParityError(f"Expected '[' on line {line_number} of {path}")
                     started = True
                     continue
                 if line == b"]":
+                    if comma:
+                        raise ParityError(f"Trailing comma before line {line_number} of {path}")
                     closed = True
-                    break
-                if line.endswith(b","):
+                    continue
+                if comma is False:
+                    raise ParityError(f"Missing comma before line {line_number} of {path}")
+                comma = line.endswith(b",")
+                if comma:
                     line = line[:-1]
                 try:
                     yield _loads(line)
@@ -113,7 +121,7 @@ def iter_streamed_bff(path: Path) -> Iterator[Any]:
                     raise ParityError(f"Invalid JSON on line {line_number} of {path}: {exc}") from exc
             if not started or not closed:
                 raise ParityError(f"Incomplete streamed BFF array: {path}")
-    except OSError as exc:
+    except (OSError, EOFError) as exc:
         raise ParityError(f"Cannot read BFF file {path}: {exc}") from exc
 
 

@@ -1,5 +1,5 @@
 ---
-base: /beacon2-cbi-tools-data
+base: /bfftools-data
 
 # Absolute path to the Java executable
 javabin: /usr/bin/java

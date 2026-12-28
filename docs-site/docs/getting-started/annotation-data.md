@@ -24,7 +24,7 @@ BFFtools is distributed under GPLv3. Third-party executables and biological reso
 
 Reference databases have their own terms of use. In particular, confirm that your use of dbNSFP and COSMIC complies with their academic or institutional licenses before downloading or redistributing data.
 
-The external bundle has its own revision lifecycle and is not renamed for every application release. An application release continues to use the same bundle revision and checksum until the bundle contents change.
+`r3` means **revision 3 of the annotation bundle**. It is independent of the BFFtools release and the Beacon schema version.
 
 | Revision | Date | Status | Main change |
 |---|---|---|---|
@@ -32,20 +32,20 @@ The external bundle has its own revision lifecycle and is not renamed for every 
 | `r2` | 2025-03 | Historical | Added ARM64 support and refreshed annotation tools and databases |
 | `r3` | 2026-07 | Current | Removed obsolete MongoDB utilities while retaining the annotation toolchain |
 
-Google Drive provides only the current revision because retaining several copies of this large archive is impractical. The revision identifies an immutable bundle artifact, not a biological-database generation or an application version.
+The [bfftools-data folder on Google Drive](https://drive.google.com/drive/folders/1dGSM-0F-855NjkDCkyIPCYItCF9hragT) contains the current revision. BFFtools 2.3.0 renamed the r3 parts and switched to SHA-256 without changing their contents. An existing r3 installation still works: point `BFF_TOOLS_DATA` at its extracted directory. For new downloads use the 2.3.0 installer, not the MD5-based installer from 2.0.13.
 
 ## Install the Maintained Bundle
 
 Choose the persistent directory that will contain `databases/`, `soft/`, and writable `tmp/`, then run the installer supplied by every PyPI, container, and source distribution:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools install-resources
 ```
 
 Use a clean directory when replacing `r1` or `r2`. The installer deliberately refuses to overlay an unversioned existing `databases/` or `soft/` layout, which prevents obsolete files from surviving an upgrade.
 
-The command downloads only missing `r3` files, resumes an interrupted part, verifies all seven split-part checksums, streams their concatenation into `beacon2-cbi-tools-data-r3.tar.gz`, extracts directly into `BFF_TOOLS_DATA`, records the installed revision, and creates `tmp/`. Rerunning it after an interrupted download or completed extraction is safe.
+The installer checks `bfftools-data-r3.tar.gz.sha256` against the digest distributed with BFFtools before downloading missing parts. It verifies all seven parts (`part-00` through `part-06`) as it assembles `bfftools-data-r3.tar.gz`, extracts the verified archive into `BFF_TOOLS_DATA`, records the revision and creates `tmp/`.
 
 Google Drive may reject or throttle the download after several large parts. Completed parts are retained, and rerunning the command later resumes the interrupted part. To download a rejected part through a browser, print the public folder and individual links without starting another automatic download:
 
@@ -55,12 +55,18 @@ bfftools install-resources --print-links
 
 Download the named files into `$BFF_TOOLS_DATA`, then rerun `bfftools install-resources`; existing non-empty files are reused. If checksum verification identifies a bad or incomplete part, remove only that part and rerun. After successful extraction, the split parts and assembled archive may be removed when storage is limited; retain the checksum manifest with the run provenance.
 
+To check a manual download before extraction, run this in the directory containing the seven parts:
+
+```bash
+sha256sum -c bfftools-data-r3.tar.gz.sha256
+```
+
 ## Select the Bundle
 
 Set one environment variable to the extracted bundle root:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 ```
 
 The PyPI wheel, container image, and source checkout contain the standard resource layout. The driver expands and resolves `BFF_TOOLS_DATA`, validates the files needed for the selected assembly, and records the resolved paths in `log.json`. It also passes the local SnpEff directory through `-dataDir` with downloads disabled, so `snpEff.config` does not need to be edited.
@@ -68,7 +74,7 @@ The PyPI wheel, container image, and source checkout contain the standard resour
 The packaged layout is equivalent to [`bin/config.yaml`](https://github.com/CNAG-Biomedical-Informatics/bfftools/blob/main/bin/config.yaml):
 
 ```yaml
-base: /beacon2-cbi-tools-data
+base: /bfftools-data
 
 javabin: /usr/bin/java
 hs37fasta: "{base}/databases/genomes/hs37d5.fa.gz"
@@ -102,9 +108,9 @@ Build or pull the annotation-capable image, then mount the bundle and expose its
 ```bash
 docker run --rm \
   -v "$PWD:/work" \
-  -v "/absolute/path/to/beacon2-cbi-tools-data:/beacon2-cbi-tools-data" \
-  -e BFF_TOOLS_DATA=/beacon2-cbi-tools-data \
-  bfftools:annotation \
+  -v "/absolute/path/to/bfftools-data:/bfftools-data" \
+  -e BFF_TOOLS_DATA=/bfftools-data \
+  manuelrueda/bfftools:2.3.0 \
   vcf -i /work/cohort.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
@@ -117,7 +123,7 @@ docker run --rm \
 Install Java and the configured bcftools binary, then select the host-visible bundle root:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools vcf \
   -i cohort.vcf.gz \
   --genome hg38 \
@@ -148,7 +154,7 @@ The normal `vcf` and `tsv` commands repeat the relevant preflight before creatin
 Distributions include a compact chromosome 1 input fixture and its versioned reference BFF output. Exercise the installed application and selected annotation bundle through the CLI:
 
 ```bash
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 bfftools test
 ```
 

@@ -9,69 +9,22 @@ sidebar_label: Project
 **BFFtools** was previously called **Beacon v2 CBI Tools** (`beacon2-cbi-tools`). The original developer of `beacon2-ri-tools` continues to actively develop the project at [CNAG Biomedical Informatics](https://www.cnag.eu).
 :::
 
-<div className="about-hero">
-  <p>
-    The project brings together Beacon v2 metadata validation, genomic data conversion,
-    deterministic BFF JSON generation, and standalone inspection for research data.
-  </p>
-</div>
-
 ## Project Scope
 
-<div className="about-grid">
-  <article className="about-card">
-    <span className="about-kicker">Core toolkit</span>
-    <h3>Beacon data preparation</h3>
-    <p>Validate metadata and convert VCF or SNP-array input into portable BFF collections that remain independent of a particular Beacon backend.</p>
-  </article>
-  <article className="about-card">
-    <span className="about-kicker">Open source</span>
-    <h3>Repository</h3>
-    <p>Browse the <a href="https://github.com/CNAG-Biomedical-Informatics/bfftools">BFFtools source code on GitHub</a>.</p>
-  </article>
-  <article className="about-card">
-    <span className="about-kicker">Documentation</span>
-    <h3>Docusaurus docs</h3>
-    <p>The documentation is maintained with <a href="https://docusaurus.io">Docusaurus</a> and organized around install paths, commands, workflows, outputs, and validation notes.</p>
-  </article>
-</div>
+BFFtools validates metadata, converts VCF and SNP-array files, and writes deterministic BFF JSON collections. You can [inspect the variants locally](../workflows/variant-browser) before choosing a storage backend or Beacon implementation.
+
+The [source code and documentation](https://github.com/CNAG-Biomedical-Informatics/bfftools) are on GitHub. The documentation is built with [Docusaurus](https://docusaurus.io).
 
 ## Contributors
 
-<div className="about-grid">
-  <article className="about-card">
-    <span className="about-kicker">Project lead</span>
-    <h3><a href="https://github.com/mrueda">Manuel Rueda, PhD</a></h3>
-    <p>Original developer of <code>beacon2-ri-tools</code> and BFFtools.</p>
-  </article>
-  <article className="about-card">
-    <span className="about-kicker">Toolkit contributions</span>
-    <h3><a href="https://github.com/MauricioMoldes">Mauricio Moldes</a> and <a href="https://github.com/mrrobb">Roberto Ariosa</a></h3>
-    <p>Mauricio contributed containerization; Roberto contributed the MongoDB implementation.</p>
-  </article>
-  <article className="about-card">
-    <span className="about-kicker">VCF conversion lineage</span>
-    <h3><a href="https://github.com/sdelatorrep">Sabela de la Torre</a>, <a href="https://github.com/ktym/vcftobeacon">Toshiaki Katayama</a>, and <a href="https://github.com/dietmarfdz">Dietmar Fernandez-Orth, PhD</a></h3>
-    <p>Earlier work by Sabela, Toshiaki, and Dietmar informed <code>vcf2bff</code>. Dietmar also contributed usability feedback and bcftools/SnpEff commands.</p>
-  </article>
-</div>
+[Manuel Rueda, PhD](https://github.com/mrueda) is the original developer of `beacon2-ri-tools` and leads BFFtools.
+
+[Mauricio Moldes](https://github.com/MauricioMoldes) contributed containerization and [Roberto Ariosa](https://github.com/mrrobb) contributed the MongoDB implementation to `beacon2-ri-tools`.
+
+Earlier work by [Sabela de la Torre](https://github.com/sdelatorrep), [Toshiaki Katayama](https://github.com/ktym/vcftobeacon) and [Dietmar Fernandez-Orth, PhD](https://github.com/dietmarfdz) informed `vcf2bff`. Dietmar also contributed usability feedback and bcftools/SnpEff commands.
 
 ## Publication and Use
 
-<div className="about-grid">
-  <article className="about-card">
-    <span className="about-kicker">Citation</span>
-    <h3><a href="citation">How to cite</a></h3>
-    <p>Use the project citation when referencing the toolkit in publications, reports, or derived deployments.</p>
-  </article>
-  <article className="about-card">
-    <span className="about-kicker">Research use</span>
-    <h3><a href="disclaimer">Disclaimer</a></h3>
-    <p>The toolkit is intended for research data preparation. Generated annotations and outputs are not medical advice.</p>
-  </article>
-  <article className="about-card">
-    <span className="about-kicker">Review</span>
-    <h3><a href="../reference/validation-and-reproducibility">Validation and reproducibility</a></h3>
-    <p>Understand what validation checks, what it cannot prove, and what to preserve when sharing a run.</p>
-  </article>
-</div>
+[Cite BFFtools](citation.md) in publications, reports and derived deployments. See [Validation and reproducibility](../reference/validation-and-reproducibility) for the limits of schema checks and how to document a run.
+
+BFFtools is for research use. Generated annotations and outputs are not medical advice. See the [disclaimer](disclaimer.md).

@@ -22,23 +22,21 @@ Use `singularity` in place of `apptainer` on clusters that retain the older comm
 
 ## 2. Pull the Image
 
-The published 2.0.13 image provides `bff-tools`, so the examples below use that spelling. Images built from the BFFtools checkout also provide `bfftools`.
-
 Put cache and temporary files on project storage rather than a small home directory:
 
 ```bash
 export APPTAINER_CACHEDIR=/path/to/project/cache
 export APPTAINER_TMPDIR=/path/to/project/tmp
 
-apptainer pull beacon2-cbi-tools.sif \
-  docker://manuelrueda/beacon2-cbi-tools:latest
+apptainer pull bfftools-2.3.0.sif \
+  docker://manuelrueda/bfftools:2.3.0
 ```
 
 For reproducible work, record the application version and SIF checksum:
 
 ```bash
-apptainer exec beacon2-cbi-tools.sif bff-tools --version
-sha256sum beacon2-cbi-tools.sif
+apptainer exec bfftools-2.3.0.sif bfftools --version
+sha256sum bfftools-2.3.0.sif
 ```
 
 ## 3. Validate Metadata
@@ -46,8 +44,8 @@ sha256sum beacon2-cbi-tools.sif
 ```bash
 apptainer exec \
   --bind "$PWD:/work" \
-  beacon2-cbi-tools.sif \
-  bff-tools validate -i /work/metadata.xlsx -o /work/bff
+  bfftools-2.3.0.sif \
+  bfftools validate -i /work/metadata.xlsx -o /work/bff
 ```
 
 Apptainer runs with the invoking user's identity, so output files retain normal cluster ownership.
@@ -57,12 +55,12 @@ Apptainer runs with the invoking user's identity, so output files retain normal 
 Raw VCF and SNP-array input requires the external annotation bundle. Select a persistent shared directory and run the image installer on a login or data-transfer node:
 
 ```bash
-export BFF_TOOLS_DATA=/shared/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/shared/bfftools-data
 mkdir -p "$BFF_TOOLS_DATA"
 apptainer exec \
   --bind "$BFF_TOOLS_DATA:/bundle" \
-  beacon2-cbi-tools.sif \
-  bff-tools install-resources --data-dir /bundle
+  bfftools-2.3.0.sif \
+  bfftools install-resources --data-dir /bundle
 ```
 
 Use `install-resources --print-links` when automated Google Drive access is unavailable. Full storage and recovery guidance is in [Annotation Data](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/). The commands below bind the extracted host directory to the portable in-container default.
@@ -72,10 +70,10 @@ Use `install-resources --print-links` when automated Google Drive access is unav
 ```bash
 apptainer exec \
   --bind "$PWD:/work" \
-  --bind "$BFF_TOOLS_DATA:/beacon2-cbi-tools-data" \
-  --env BFF_TOOLS_DATA=/beacon2-cbi-tools-data \
-  beacon2-cbi-tools.sif \
-  bff-tools vcf -i /work/cohort.vcf.gz \
+  --bind "$BFF_TOOLS_DATA:/bfftools-data" \
+  --env BFF_TOOLS_DATA=/bfftools-data \
+  bfftools-2.3.0.sif \
+  bfftools vcf -i /work/cohort.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
   -o /work/cohort-bff
@@ -92,11 +90,11 @@ mkdir -p /path/to/project/bff-tmp
 
 apptainer exec \
   --bind "$PWD:/work" \
-  --bind "$BFF_TOOLS_DATA:/beacon2-cbi-tools-data" \
-  --env BFF_TOOLS_DATA=/beacon2-cbi-tools-data \
+  --bind "$BFF_TOOLS_DATA:/bfftools-data" \
+  --env BFF_TOOLS_DATA=/bfftools-data \
   --bind "/path/to/project/bff-tmp:/bff-tmp" \
-  beacon2-cbi-tools.sif \
-  bff-tools vcf -i /work/cohort.vcf.gz \
+  bfftools-2.3.0.sif \
+  bfftools vcf -i /work/cohort.vcf.gz \
   --genome hg38 -c /work/config.yaml -o /work/cohort-bff
 ```
 
@@ -107,9 +105,9 @@ Set `tmpdir: /bff-tmp` in the configuration used by that command.
 ```bash
 apptainer shell \
   --bind "$PWD:/work" \
-  --bind "$BFF_TOOLS_DATA:/beacon2-cbi-tools-data" \
-  --env BFF_TOOLS_DATA=/beacon2-cbi-tools-data \
-  beacon2-cbi-tools.sif
+  --bind "$BFF_TOOLS_DATA:/bfftools-data" \
+  --env BFF_TOOLS_DATA=/bfftools-data \
+  bfftools-2.3.0.sif
 ```
 
 Direct `apptainer exec` commands are preferred in scheduler scripts because they preserve the full invocation in the job record.
@@ -125,14 +123,14 @@ Direct `apptainer exec` commands are preferred in scheduler scripts because they
 
 set -euo pipefail
 module load apptainer
-export BFF_TOOLS_DATA=/shared/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/shared/bfftools-data
 
 apptainer exec \
   --bind "$SLURM_SUBMIT_DIR:/work" \
-  --bind "$BFF_TOOLS_DATA:/beacon2-cbi-tools-data" \
-  --env BFF_TOOLS_DATA=/beacon2-cbi-tools-data \
-  /shared/images/beacon2-cbi-tools.sif \
-  bff-tools vcf -i /work/cohort.vcf.gz \
+  --bind "$BFF_TOOLS_DATA:/bfftools-data" \
+  --env BFF_TOOLS_DATA=/bfftools-data \
+  /shared/images/bfftools-2.3.0.sif \
+  bfftools vcf -i /work/cohort.vcf.gz \
   --genome hg38 \
   --dataset-id cohort-1 \
   -t "$SLURM_CPUS_PER_TASK" \
@@ -144,8 +142,8 @@ Adjust wall time, memory, and scratch space to the cohort. `mem` in `config.yaml
 ## Verification
 
 ```bash
-apptainer exec beacon2-cbi-tools.sif bff-tools validate --help
-apptainer exec beacon2-cbi-tools.sif bff-tools vcf --help
+apptainer exec bfftools-2.3.0.sif bfftools validate --help
+apptainer exec bfftools-2.3.0.sif bfftools vcf --help
 ```
 
 After binding the complete annotation bundle, process a small representative VCF with the production configuration before starting a cohort-scale run. Image and bundle maintainers can additionally run the [packaged compact integration test](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/#packaged-integration-test).

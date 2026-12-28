@@ -29,8 +29,6 @@ def converter_arguments(input_path: Path, output_dir: Path) -> list[str]:
         "cineca_annotated_fixture",
         "--out-dir",
         str(output_dir),
-        "--threads",
-        "1",
     ]
 
 
@@ -85,6 +83,7 @@ def main() -> int:
             [
                 *python_command(python_converter),
                 *converter_arguments(fixture, python_output),
+                "--threads", "1",
                 "--variation-format", "legacy",
             ],
             cwd=ROOT,

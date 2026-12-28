@@ -90,7 +90,7 @@ Both checks require the external annotation bundle. Only the compact fixture and
 
 Normal CI also compares the Python converter with the versioned, fully annotated compact 1000 Genomes reference output without running the external annotation tools.
 
-The separate CINECA chromosome 22 release run additionally covers 2,504 samples and:
+The CINECA chromosome 22 release run covers 2,504 samples and:
 
 - SnpEff ANN impacts and multiple transcripts;
 - dense dbNSFP values;
@@ -103,31 +103,31 @@ The complete external chr22 source contains 1,103,547 raw records, which become 
 
 ### Full CINECA Release Fixture
 
-Maintainers can download the release-scale files from the public Google Drive folder [`beacon2-cbi-tools-data/CINECA_synthetic_cohort_EUROPE_UK1/vcf/`](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM):
+Download the full chr22 example from [`bfftools-data/CINECA_synthetic_cohort_EUROPE_UK1/vcf/`](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM):
 
 - `chr22.Test.1000G.phase3.joint.vcf.gz`: raw GRCh37/hs37d5 chromosome 22 input using contig `22`;
 - `chr22.Test.1000G.phase3.joint.vcf.gz.tbi`: tabix index;
-- `genomicVariationsVcf.json.gz`: versioned BFF reference output.
+- [`genomicVariationsVcf.json.gz`](https://drive.google.com/file/d/1zrzjvGWkMDZBYOt8Q12SeHDseWsLkpFe/view?usp=drivesdk): 1,109,368 VRS Alleles generated with BFFtools 2.3.0;
+- [`SHA256SUMS`](https://drive.google.com/file/d/1lLIJxQtnzJBbWpAZZrXPU9vDWJvEurbW/view?usp=drivesdk): checksums of the three downloads.
 
 These are developer and release-validation assets. They are not included in the repository or annotation bundle archive, and `bfftools install-resources` does not download them.
 
-The historical reference uses LegacyVariation, as does the comparison in `bfftools test`. Use `--variation-format legacy` for parity. For a new VRS run, omit that option and `--schema-version 2.0.0` and do not compare against the historical file. Set `FIXTURE` to the directory containing all three downloaded files and choose a new `OUTPUT` directory for each run:
+With all four files in `FIXTURE`, verify the downloads, then rerun the conversion using the r3 annotation bundle. Choose a new `OUTPUT` directory for each run. The default VRS format and Beacon 2.3.0 schema match this reference.
 
 :::warning[Do not use plain `diff`]
 Do not compare the `.json.gz` files with `diff` or compare their SHA-256 checksums as the parity test. Compression metadata, JSON key order, run-specific provenance, and two order-insensitive arrays can differ even when the BFF records are equivalent. Use `bfftools compare`, which performs a streamed semantic comparison and reports the first record and JSON path that differ.
 :::
 
 ```bash
-cd /path/to/bfftools
-
-export BFF_TOOLS_DATA=/absolute/path/to/beacon2-cbi-tools-data
+export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
 FIXTURE=/absolute/path/to/CINECA_synthetic_cohort_EUROPE_UK1/vcf
 OUTPUT=/absolute/path/to/cineca-chr22-acceptance
+
+(cd "$FIXTURE" && sha256sum --check SHA256SUMS)
 
 bfftools vcf \
   --input "$FIXTURE/chr22.Test.1000G.phase3.joint.vcf.gz" \
   --genome hs37 \
-  --variation-format legacy \
   --dataset-id CINECA_synthetic_cohort_EUROPE_UK1 \
   --annotate \
   --no-browser \
@@ -137,7 +137,7 @@ bfftools vcf \
 
 bfftools validate \
   --input "$OUTPUT/vcf/genomicVariationsVcf.json.gz" \
-  --schema-version 2.0.0 \
+  --schema-version 2.3.0 \
   --gv-vcf
 
 bfftools compare \
@@ -145,7 +145,7 @@ bfftools compare \
   --actual "$OUTPUT/vcf/genomicVariationsVcf.json.gz"
 ```
 
-The first command uses BFFtools for normalization, SnpEff, dbNSFP, ClinVar, COSMIC, and VCF-to-BFF conversion. The second validates every generated record against the packaged schema. The final helper compares every expected and observed BFF record while keeping memory bounded to one record from each file. Success ends with `Semantic parity passed for 1109368 record(s)`.
+`bfftools vcf` runs normalization, SnpEff, dbNSFP, ClinVar, COSMIC and conversion. `bfftools validate` checks each generated record. `bfftools compare` then streams both files, ignoring run-specific `_info.vcf2bff` provenance. The public file keeps the converter version but omits local paths. A match prints `Semantic parity passed for 1109368 record(s)`.
 
 This explicit sequence prevents the costly release-scale run from being triggered accidentally by `bfftools test`. Use the annotation-bundle revision associated with the reference output; database-version changes can legitimately alter annotations and must be assessed before replacing that output.
 

@@ -284,6 +284,35 @@ class ConfigTests(unittest.TestCase):
         if "pigz" in params["zip"]:
             self.assertEqual(params["zip"], "/usr/bin/pigz")
 
+    def test_browser_yaml_and_legacy_alias_follow_cli_precedence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "params.yaml"
+            for mode in ("vcf", "tsv"):
+                for key in ("browser", "bff2html"):
+                    for enabled in (True, False):
+                        with self.subTest(mode=mode, key=key, enabled=enabled):
+                            path.write_text(f"{key}: {str(enabled).lower()}\n", encoding="utf-8")
+                            args = {"mode": mode, "paramfile": str(path)}
+                            for override in (None, not enabled):
+                                params = read_param_file({**args, "browser": override})
+                                expected = enabled if override is None else override
+                                self.assertIs(params["browser"], expected)
+                                self.assertEqual(params["pipeline"]["browser"], int(expected))
+
+    def test_browser_yaml_rejects_conflicts_and_non_booleans(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "params.yaml"
+            args = {"mode": "vcf", "paramfile": str(path)}
+            path.write_text("browser: true\nbff2html: false\n", encoding="utf-8")
+            with self.assertRaisesRegex(ConfigError, "Conflicting 'browser' and 'bff2html'"):
+                read_param_file(args)
+            path.write_text("bff2html: 'no'\n", encoding="utf-8")
+            with self.assertRaisesRegex(ConfigError, "'bff2html' must be true or false"):
+                read_param_file({"mode": "vcf", "paramfile": str(path)})
+            path.write_text("browser: 'false'\n", encoding="utf-8")
+            with self.assertRaisesRegex(ConfigError, "true or false"):
+                read_param_file(args)
+
     def test_jsonl_option_changes_the_genomic_variation_output(self) -> None:
         params = read_param_file({"mode": "vcf", "jsonl": True})
         self.assertTrue(params["jsonl"])
@@ -322,7 +351,7 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(params["sampleid"], "sample_one")
             self.assertEqual(params["threads"], 1)
             self.assertEqual(params["zip"], "/bin/gzip")
-            self.assertEqual(params["pipeline"]["bff2html"], 1)
+            self.assertEqual(params["pipeline"]["browser"], 1)
 
             existing = tmp / "existing"
             existing.mkdir()

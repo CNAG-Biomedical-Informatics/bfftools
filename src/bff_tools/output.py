@@ -139,7 +139,7 @@ def print_pipeline_status(pipeline: str, *, no_color: bool = False, no_emoji: bo
     emoji_map = {
         'tsv2vcf': '📄',
         'vcf2bff': '🧬',
-        'bff2html': '🌐',
+        'browser': '🌐',
     }
     prefix = '' if no_emoji else f"{emoji_map.get(pipeline, '')} "
     print(_colorize(f"  {prefix}{pipeline.upper()}", BOLD, WHITE, use_color=use_color))

@@ -53,7 +53,7 @@ const config: Config = {
       title: 'BFFtools',
       logo: {
         alt: 'BFFtools',
-        src: 'img/logo.png',
+        src: 'img/bfftools-mark.png',
       },
       items: [
         {
@@ -63,13 +63,28 @@ const config: Config = {
           label: 'Docs',
         },
         {
+          to: '/docs/getting-started/installation',
+          label: 'Install',
+          position: 'left',
+        },
+        {
           to: '/docs/getting-started/quick-start',
-          label: 'Quick Start',
+          label: 'Quick start',
           position: 'left',
         },
         {
           to: '/docs/workflows/data-beaconization',
           label: 'Tutorial',
+          position: 'left',
+        },
+        {
+          to: '/docs/reference/cli',
+          label: 'CLI',
+          position: 'left',
+        },
+        {
+          to: '/docs/workflows/variant-browser',
+          label: 'Browser',
           position: 'left',
         },
         {
@@ -105,6 +120,10 @@ const config: Config = {
             {
               label: 'Repository',
               href: 'https://github.com/CNAG-Biomedical-Informatics/bfftools',
+            },
+            {
+              label: 'Cite BFFtools',
+              to: '/docs/about/citation',
             },
             {
               label: 'CNAG',

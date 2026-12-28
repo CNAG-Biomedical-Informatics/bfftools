@@ -195,10 +195,9 @@ class DoctorTests(unittest.TestCase):
     def test_command_and_bundle_helpers_cover_failure_modes(self) -> None:
         with mock.patch("bff_tools.doctor.shutil.which", return_value=None):
             self.assertEqual(doctor._command_check("Bash", "bash").status, "FAIL")
-            self.assertEqual(
-                doctor._commands_check("Filters", "grep", "zgrep").status,
-                "FAIL",
-            )
+        self.assertEqual(doctor._sqlite_check().status, "PASS")
+        with mock.patch.dict(sys.modules, {"sqlite3": None}):
+            self.assertEqual(doctor._sqlite_check().status, "FAIL")
 
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
@@ -207,6 +206,8 @@ class DoctorTests(unittest.TestCase):
             self.assertIn(INSTALL_MARKER, missing.detail)
 
             self._standard_bundle(root)
+            self.assertEqual(doctor._bundle_check(root).status, "PASS")
+            (root / INSTALL_MARKER).rename(root / ".beacon2-cbi-tools-data-r3.installed")
             self.assertEqual(doctor._bundle_check(root).status, "PASS")
 
     def test_invalid_yaml_and_default_config_errors_are_reported(self) -> None:

@@ -30,11 +30,15 @@ cohort-bff/
 │   ├── run_vcf2bff.sh
 │   └── run_vcf2bff.log
 └── browser/
-    ├── <run-id>.html
-    └── run_bff2html.log
+    ├── index.html
+    ├── variants.sqlite
+    ├── README.txt
+    └── run_browser.log
 ```
 
-The `browser/` directory exists only when browser generation is enabled. Annotation-enabled runs also retain normalization and annotation intermediates in `vcf/`.
+The optional [variant browser](../workflows/variant-browser) writes a summary and offline viewer to `index.html`. Select `variants.sqlite` to load the table. The SQLite database includes every record, not just panel matches. The pipeline also records the counts in `run_browser.log`.
+
+Annotation-enabled runs also retain normalization and annotation intermediates in `vcf/`.
 
 ## `genomicVariationsVcf.json.gz`
 
@@ -84,9 +88,16 @@ Choose the exact profile: even `hg19` and `hs37` differ on some contigs.
 For other sequences, supply the matching FASTA. The converter does not emit
 computed GA4GH allele IDs.
 
-In VRS mode, duplicate dbNSFP ClinVar IDs are collapsed. When an annotation
+Both formats use only `CLINVAR_CLNHGVS` from the assembly-specific ClinVar VCF for
+`identifiers.genomicHGVSId`. If it is missing, the field is omitted. The hg19
+dbNSFP file can contain GRCh38 HGVS descriptions. In legacy output, the
+required `variation.location.sequence_id` retains its historical fallback.
+
+Duplicate dbNSFP ClinVar IDs are collapsed in both variation formats. When an annotation
 lists distinct ClinVar IDs, they are retained in `variantAlternativeIds`
 instead of combining them in the single-valued `clinvarVariantId`.
+
+In VRS mode, the converter retains the original ClinVar classification, review status and conflicting submissions when supplied (`_CLINVAR_CLNSIG`, `_CLINVAR_CLNREVSTAT` and `_CLINVAR_CLNSIGCONF`). Look under `variantLevelData.clinicalInterpretations`, or directly under `variantLevelData` when no condition was mapped. Beacon's `clinicalRelevance` accepts a single value. The converter keeps the first term if it matches the Beacon vocabulary. A conflicting classification is not the same as uncertain significance.
 
 VRS coordinates are zero-based and half-open. Normalizing an indel can
 change its interval. The browser uses the original VCF anchor and alleles

@@ -25,7 +25,8 @@ class DemoTests(unittest.TestCase):
 
             self.assertEqual(result.records, 1044)
             self.assertTrue(result.bff_path.is_file())
-            self.assertIsNotNone(result.browser_path)
+            self.assertEqual(result.browser_path, output / "browser/index.html")
+            self.assertTrue((output / "browser/variants.sqlite").is_file())
             self.assertTrue(result.browser_path and result.browser_path.is_file())
             self.assertIn(
                 "No external annotation databases",

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import gzip
 import json
+import sqlite3
 import tempfile
+from contextlib import closing
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -17,9 +19,7 @@ if str(SRC) not in sys.path:
 import bff_tools.browser as browser  # noqa: E402
 from bff_tools.browser import (  # noqa: E402
     BrowserError,
-    build_report_payload,
     generate_browser_report,
-    iter_bff_variants,
     load_gene_panels,
     variant_to_row,
 )
@@ -84,269 +84,157 @@ def write_bff(path: Path, variants: list[object], *, jsonl: bool = False) -> Non
 
 
 class BrowserTests(unittest.TestCase):
-    def test_variant_to_row_extracts_browser_fields_and_flags(self) -> None:
-        row = variant_to_row(example_variant())
-        self.assertEqual(row["geneIds"], "BRCA1")
-        self.assertEqual(row["dbSNP"], "rs123")
-        self.assertEqual(row["ClinVar"], "456")
-        self.assertEqual(row["position"], 43071076)
-        self.assertNotIn("DP", row)
-        self.assertEqual(row["biosampleId"], "sample-1 (1|1:42)")
-        self.assertEqual(row["_conditionCount"], 1)
-        self.assertEqual(row["_primaryCondition"], "Hereditary breast cancer")
-        self.assertTrue(row["_pathogenic"])
-        self.assertTrue(row["_homAlt"])
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.dest = self.root / "browser"
+        self.source = self.root / "records.json.gz"
+        self.panels = self.root / "panels"
+        self.panels.mkdir()
+        (self.panels / "test.lst").write_text("# Test panel\n\nbrca1\nCHEK2\n", encoding="utf-8")
 
-    def test_payload_keeps_only_selected_impacts_and_gene_panels(self) -> None:
-        with mock.patch.object(browser, "variant_to_row", wraps=variant_to_row) as convert:
-            payload = build_report_payload(
-                [
-                    example_variant(),
-                    example_variant(gene="TP53", impact="LOW"),
-                    example_variant(gene="NOT_IN_PANEL", impact="HIGH"),
-                ],
-                {"cancer": {"BRCA1", "TP53"}},
-                project_id="project",
-                job_id="job",
-                source_name="input.json.gz",
-            )
-        self.assertEqual(payload["summary"]["variants"], 1)
-        self.assertEqual(payload["summary"]["panels"], 1)
-        self.assertEqual(payload["panelGenes"], {"cancer": 2})
-        self.assertEqual(payload["rows"][0]["_panels"], ["cancer"])
-        convert.assert_called_once()
+    def build(self, variants: list[dict]) -> dict:
+        write_bff(self.source, variants)
+        return generate_browser_report(self.source, self.dest, panel_dir=self.panels)
 
-    def test_generate_browser_report_is_standalone_and_escapes_script_end(self) -> None:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmp = Path(tmpdir)
-            input_path = tmp / "variants.json.gz"
-            panel_dir = tmp / "panels"
-            output_path = tmp / "report.html"
-            panel_dir.mkdir()
-            (panel_dir / "cancer.lst").write_text("BRCA1\n", encoding="utf-8")
-            variant = example_variant()
-            variant["variantInternalId"] = "</script><script>alert(1)</script>"
-            write_bff(input_path, [variant])
+    def database(self):
+        return closing(sqlite3.connect(self.dest / "variants.sqlite"))
 
-            summary = generate_browser_report(
-                input_path,
-                panel_dir,
-                output_path,
-                project_id="project <one>",
-                job_id="job-1",
-            )
+    def test_all_impacts_gene_panel_union_and_original_alleles(self) -> None:
+        (self.panels / "duplicate.lst").write_text("BRCA1\n", encoding="utf-8")
+        variant = example_variant(gene="other", impact="LOW")
+        attrs = variant["molecularAttributes"]
+        attrs["geneIds"].append("BRCA1")
+        attrs["molecularEffects"].append({"label": "frameshift_variant"})
+        attrs["annotationImpact"].append("HIGH")
+        variants = [variant, example_variant(gene="CHEK2-OTHER", impact="MODERATE"),
+                    example_variant(impact="MODIFIER"), example_variant(gene="TTN", impact="LOW")]
+        for n, record in enumerate(variants):
+            record["_position"]["startInteger"] += n
+        variants[-1]["_position"]["refseqId"] = "2"
+        summary = self.build(variants)
+        self.assertEqual(summary["total"], 4)
+        self.assertEqual(summary["exampleGene"], "BRCA1")
+        self.assertEqual(summary["counts"]["panelReport"], 2)
+        self.assertEqual(summary["panels"], {"test": 3, "duplicate": 2})
+        self.assertEqual(summary["density"], {"17": [1, 1, 1], "2": [1]})
+        with self.database() as db:
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertEqual(db.execute("PRAGMA application_id").fetchone()[0], 1111901745)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT n FROM hits WHERE key='panel-report'").fetchall(),
+                             [(1,), (2,)])
+            self.assertEqual(db.execute("SELECT n FROM hits WHERE key='g:OTHER'").fetchall(), [(1,)])
+            self.assertEqual(db.execute(
+                "SELECT pos,ref,alt,gene,impact,consequence FROM sites WHERE n=1"
+            ).fetchone(), (43071077, "A", "G", "BRCA1", 4, "frameshift_variant"))
+            self.assertEqual(db.execute("SELECT impact FROM sites ORDER BY n").fetchall(),
+                             [(4,), (3,), (1,), (2,)])
+            self.assertNotIn("DP", [r[1] for r in db.execute("PRAGMA table_info(sites)")])
 
-            text = output_path.read_text(encoding="utf-8")
-            self.assertEqual(summary["variants"], 1)
-            self.assertIn("BFFtools Browser", text)
-            self.assertIn('id="detail-panel"', text)
-            self.assertIn('id="panel-tabs"', text)
-            self.assertIn("Panel results", text)
-            self.assertIn("Panel-matched variants", text)
-            self.assertIn('appendPanelTab("", "All panels"', text)
-            self.assertIn('variantCount.toLocaleString() + " unique variants"', text)
-            self.assertIn('class="brand-context">Beacon Friendly Format</div>', text)
-            self.assertNotIn('class="brand-mark"', text)
-            self.assertIn('function effectFormatter(cell)', text)
-            self.assertIn('.effect-chip.disruptive', text)
-            self.assertIn(
-                'description.appendChild(badgeList(field.badgeField, field.value))',
-                text,
-            )
-            self.assertIn(
-                '{label: "Molecular effect", value: row.molecularEffects, wide: true, effects: true}',
-                text,
-            )
-            self.assertIn(
-                '{label: "FILTER", value: row.FILTER, badgeField: "FILTER"}',
-                text,
-            )
-            self.assertNotIn("Variant landscape", text)
-            self.assertIn("project &lt;one&gt;", text)
-            self.assertIn("<\\/script><script>alert(1)<\\/script>", text)
-            self.assertIn("new Tabulator", text)
-            self.assertIn("pagination: true", text)
-            self.assertIn("paginationSize: 25", text)
-            self.assertIn("paginationSizeSelector: [10, 25, 50, 100, 250]", text)
-            self.assertIn('paginationElement: document.getElementById("table-pagination")', text)
-            self.assertIn('id="table-scroll-left"', text)
-            self.assertIn('id="table-scroll-right"', text)
-            self.assertIn('id="table-horizontal-scroll"', text)
-            self.assertIn('id="table-horizontal-scroll-content"', text)
-            self.assertIn('class="column-scroll-label">Columns</span>', text)
-            self.assertIn(
-                '"molecularEffects", "aminoacidChanges"', text
-            )
-            self.assertIn("scrollTableColumns", text)
-            self.assertIn("holder.scrollLeft = Math.max", text)
-            self.assertIn("horizontalRail.scrollLeft = holder.scrollLeft", text)
-            self.assertIn("holder.scrollLeft = horizontalRail.scrollLeft", text)
-            self.assertIn(
-                'addEventListener("scroll", handleTableHorizontalScroll', text
-            )
-            self.assertIn('table.on("pageLoaded", updatePageCount)', text)
-            self.assertIn("height: availableTableHeight()", text)
-            self.assertIn(
-                'badge.className = "badge " + badgeKind(group.field, value)', text
-            )
-            self.assertNotIn(".detail-badges .badge { background:", text)
-            self.assertNotIn(("DP", "DP"), browser.COLUMNS)
-            self.assertIn("https://www.ncbi.nlm.nih.gov/snp/", text)
-            self.assertIn("https://gnomad.broadinstitute.org/variant/", text)
-            self.assertIn('encodeURIComponent(prefix) + ":" + encodeURIComponent(accession)', text)
-            self.assertNotIn("encodeURIComponent(match[1])", text)
-            self.assertIn('"gnomad_r2_1"', text)
-            self.assertIn('"gnomad_r4"', text)
-            self.assertNotIn("flask", text.lower())
-            self.assertNotIn("cdn.jsdelivr.net", text)
+    def test_payload_and_sample_index_across_blocks_and_sparse_chunks(self) -> None:
+        rows = [example_variant() for _ in range(66)]
+        for i, record in enumerate(rows):
+            record["variantInternalId"] = f"chr17_{i+1}_A_G"
+            record["caseLevelData"] = []
+        rows[1]["caseLevelData"] = [{"biosampleId": "A", "zygosity": {"label": "0/1"}, "depth": "10"}]
+        rows[3]["caseLevelData"] = [{"biosampleId": "A", "zygosity": {"label": "1|1"}}]
+        rows[65]["caseLevelData"] = [{"biosampleId": "B", "zygosity": {"label": "1"}}]
+        with mock.patch.object(browser, "MASK_WIDTH", 3):
+            meta = self.build(rows)
+        self.assertEqual((meta["samples"], meta["counts"]["calls"]), (2, 3))
+        with self.database() as db:
+            masks = {name: gzip.decompress(data) for name, data in db.execute("SELECT * FROM samples")}
+            self.assertEqual(masks["A"], bytes([0, 1, 0, 2]) + bytes(62))
+            self.assertEqual(masks["B"], bytes(65) + bytes([3]))
+            self.assertEqual(db.execute("SELECT hom,het FROM sites WHERE n=4").fetchone(), (1, 0))
+            blocks = {idx: gzip.decompress(data).splitlines() for idx, data in db.execute("SELECT * FROM payload")}
+            self.assertEqual([len(blocks[i]) for i in sorted(blocks)], [64, 2])
+            self.assertEqual([json.loads(blocks[b][s]) for b, s in db.execute(
+                "SELECT block,slot FROM sites ORDER BY n")], rows)
 
-    def test_iter_bff_variants_rejects_non_array_payload(self) -> None:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            path = Path(tmpdir) / "invalid.json"
-            path.write_text('{"data": []}\n', encoding="utf-8")
-            with self.assertRaises(BrowserError):
-                list(iter_bff_variants(path))
+    def test_script_safety_and_offline_assets(self) -> None:
+        record = example_variant()
+        record["_info"] = {"datasetId": "</script><script>alert('unsafe')</script>__MARK__"}
+        self.build([record])
+        html = (self.dest / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("</script><script>alert", html)
+        self.assertIn(r"\u003c/script>", html)
+        self.assertIn("connect-src 'none'", html)
+        self.assertIn("waSqlite", html)
+        self.assertNotIn("sample-1", html)
+        self.assertNotIn(record["variantInternalId"], html)
+        self.assertNotIn("__WORKER__", html)
+        self.assertNotIn("__PREVIEW__", html)
+        self.assertNotIn("Uint8Array.fromBase64(", html)
+        self.assertIn("variants.sqlite", (self.dest / "README.txt").read_text())
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["README.txt", "index.html", "variants.sqlite"])
 
-    def test_browser_inputs_report_io_json_and_panel_errors(self) -> None:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmp = Path(tmpdir)
-            with self.assertRaisesRegex(BrowserError, "Cannot read BFF input"):
-                list(iter_bff_variants(tmp / "missing.json"))
+    def test_legacy_and_vrs_classifications_and_external_ids(self) -> None:
+        old = example_variant()
+        old["identifiers"]["clinvarVariantId"] = "clinvar:456,456"
+        old["identifiers"]["variantAlternativeIds"].append({"id": "ClinVar:456,123"})
+        old["frequencyInPopulations"] = [
+            {"source": "gnomAD", "frequencies": [{"alleleFrequency": 0.02}, {"alleleFrequency": 0.1}]},
+            {"source": "ExAC", "frequencies": [{"alleleFrequency": 0.9}]},
+        ]
+        combined = example_variant()
+        combined["variantLevelData"]["clinicalInterpretations"][0]["_CLINVAR_CLNSIG"] = "Likely_pathogenic/Pathogenic"
+        conflict = example_variant()
+        conflict["variantLevelData"] = {"_CLINVAR_CLNSIG": "Conflicting_interpretations_of_pathogenicity"}
+        self.build([old, combined, conflict])
+        with self.database() as db:
+            self.assertEqual(db.execute("SELECT cv,rs,af FROM sites WHERE n=1").fetchone(),
+                             ("123, 456", "rs123", 0.1))
+            self.assertEqual(db.execute("SELECT key,n FROM hits WHERE key LIKE 's:%' ORDER BY n").fetchall(),
+                             [("s:pathogenic", 1), ("s:pathogenic/likely pathogenic", 2), ("s:conflicting", 3)])
+            self.assertEqual(db.execute("SELECT af FROM sites WHERE n=2").fetchone(), (None,))
 
-            malformed = tmp / "malformed.json"
-            malformed.write_text('[\n{"impact":"HIGH",broken}\n]\n', encoding="utf-8")
-            with self.assertRaisesRegex(BrowserError, "Cannot parse BFF input"):
-                list(iter_bff_variants(malformed))
+    def test_jsonl_gz_and_missing_annotations(self) -> None:
+        record = example_variant()
+        record["_position"].update(referenceBases="A", alternateBases="G", variantType="SNP")
+        record["variation"] = {"type": "Allele", "location": {"start": 10, "end": 11}}
+        for name in ("identifiers", "caseLevelData", "variantQuality", "molecularAttributes"):
+            del record[name]
+        for suffix in (".jsonl", ".jsonl.gz"):
+            source = self.root / ("bff" + suffix)
+            write_bff(source, [record], jsonl=True)
+            out = self.root / ("out" + suffix)
+            summary = generate_browser_report(source, out, panel_dir=self.panels)
+            self.assertEqual((summary["format"], summary["samples"]), ("VRS", 0))
+            self.assertEqual(variant_to_row(record)["impact"], 0)
 
-            valid = tmp / "valid.json"
-            first = {"id": "one", "impact": "HIGH"}
-            second = {"id": "two", "impact": "MODERATE"}
-            write_bff(valid, [first, second])
-            self.assertEqual(json.loads(valid.read_text(encoding="utf-8")), [first, second])
-            variants = iter_bff_variants(valid)
-            self.assertEqual(next(variants), first)
-            self.assertEqual(list(variants), [second])
+    def test_invalid_records_are_not_published(self) -> None:
+        other = example_variant()
+        other["_position"]["assemblyId"] = "hg19"
+        negative = example_variant()
+        negative["_position"]["startInteger"] = -1
+        for invalid in [other, negative, {}, 12, {"_position": []}]:
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(BrowserError, "record 2"):
+                self.build([example_variant(), invalid])
+            self.assertFalse(self.dest.exists())
+        self.source.write_bytes(b"not gzip")
+        with self.assertRaisesRegex(BrowserError, "Cannot build browser"):
+            generate_browser_report(self.source, self.dest)
+        self.assertFalse(self.dest.exists())
 
-            jsonl = tmp / "valid.jsonl.gz"
-            write_bff(jsonl, [first, second], jsonl=True)
-            self.assertEqual(list(iter_bff_variants(jsonl)), [first, second])
-
-            no_hits = tmp / "no-hits.json"
-            write_bff(no_hits, [{"id": "low", "impact": "LOW"}])
-            self.assertEqual(list(iter_bff_variants(no_hits)), [])
-
-            non_object = tmp / "non-object.json"
-            write_bff(non_object, ["HIGH"])
-            with self.assertRaisesRegex(BrowserError, "one JSON object per line"):
-                list(iter_bff_variants(non_object))
-
-            with self.assertRaisesRegex(BrowserError, "does not exist"):
-                load_gene_panels(tmp / "missing-panels")
-            empty_panels = tmp / "empty-panels"
-            empty_panels.mkdir()
-            with self.assertRaisesRegex(BrowserError, "No .lst gene panels"):
-                load_gene_panels(empty_panels)
-
-    def test_large_report_warning_uses_rows_or_embedded_size(self) -> None:
-        self.assertIsNone(browser._large_report_warning(49_999, 1024))
-        self.assertIn(
-            "50,000 panel-matched variants",
-            browser._large_report_warning(50_000, 1024),
-        )
-        self.assertIn(
-            "100.0 MiB",
-            browser._large_report_warning(1, 100 * 1024 * 1024),
-        )
-
-    def test_gene_panels_and_sparse_variant_fields_are_normalized(self) -> None:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            panel_dir = Path(tmpdir)
-            (panel_dir / "clinical.lst").write_text(
-                "# comment\nBRCA1\n\nTP53\nBRCA1\n", encoding="utf-8"
-            )
-            self.assertEqual(
-                load_gene_panels(panel_dir), {"clinical": {"BRCA1", "TP53"}}
-            )
-
-        row = variant_to_row(
-            {
-                "identifiers": {
-                    "variantAlternativeIds": [
-                        None,
-                        {"id": "dbSNP:rs1, rs2"},
-                        {"id": "ClinVar:CV1"},
-                    ]
-                },
-                "molecularAttributes": {
-                    "geneIds": [None, "BRCA1/TP53-ALT/", "BRCA1"],
-                    "molecularEffects": [None, {"id": "SO:1"}],
-                    "annotationImpact": ["MODERATE"],
-                },
-                "variantLevelData": {
-                    "clinicalInterpretations": [
-                        None,
-                        {"effect": {"label": "Disease", "id": "MONDO:1"}},
-                        {"effect": {"id": "MONDO:2"}, "clinicalRelevance": "benign"},
-                    ]
-                },
-                "caseLevelData": [
-                    None,
-                    {"biosampleId": "sample-only"},
-                    {"zygosity": {"label": "0/1"}, "depth": "0"},
-                ],
-            }
-        )
-        self.assertEqual(row["dbSNP"], "rs1, rs2")
-        self.assertEqual(row["conditionId"], "Disease (MONDO:1), MONDO:2")
-        self.assertEqual(row["biosampleId"], "sample-only, 0/1:0")
-        self.assertEqual(row["_genes"], ["ALT", "BRCA1", "TP53", "TP53-ALT"])
-        self.assertEqual(variant_to_row({})["clinicalRelevance"], "")
-
-    def test_render_and_browser_cli_report_asset_and_generation_errors(self) -> None:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmp = Path(tmpdir)
-            with mock.patch.object(browser, "TEMPLATE_FILE", tmp / "missing.html"):
-                with self.assertRaisesRegex(BrowserError, "template assets"):
-                    browser.render_report({})
-
-            with mock.patch.object(
-                browser, "generate_browser_report", side_effect=BrowserError("bad report")
-            ):
-                with self.assertRaisesRegex(SystemExit, "bad report"):
-                    browser.main(
-                        [
-                            "-i",
-                            str(tmp / "input.json"),
-                            "--panel-dir",
-                            str(tmp),
-                            "--project-id",
-                            "project",
-                            "--job-id",
-                            "job",
-                            "-o",
-                            str(tmp / "report.html"),
-                        ]
-                    )
-
-            with mock.patch.object(browser, "generate_browser_report") as generate:
-                self.assertEqual(
-                    browser.main(
-                        [
-                            "-i",
-                            str(tmp / "input.json"),
-                            "--panel-dir",
-                            str(tmp),
-                            "--project-id",
-                            "project",
-                            "--job-id",
-                            "job",
-                            "-o",
-                            str(tmp / "report.html"),
-                        ]
-                    ),
-                    0,
-                )
-            generate.assert_called_once()
+    def test_panel_file_diagnostics_and_overwrite_guard(self) -> None:
+        with self.assertRaisesRegex(BrowserError, "does not exist"):
+            load_gene_panels(self.root / "missing")
+        with self.assertRaisesRegex(BrowserError, "No .lst"):
+            load_gene_panels(self.root)
+        for text, error in [("# comment", "Empty gene panel"), ("A\tB", "one gene symbol")]:
+            (self.panels / "test.lst").write_text(text)
+            with self.assertRaisesRegex(BrowserError, error):
+                self.build([])
+        self.dest.mkdir()
+        (self.dest / "keep").touch()
+        with self.assertRaisesRegex(BrowserError, "already exists"):
+            self.build([])
+        self.assertTrue((self.dest / "keep").is_file())
+        with mock.patch.dict(sys.modules, {"sqlite3": None}), self.assertRaisesRegex(BrowserError, "sqlite3"):
+            self.build([])
 
 
 if __name__ == "__main__":

@@ -51,7 +51,9 @@ jobs:
           bfftools doctor --no-color
           bfftools test --help
           bfftools compare --help
-          bfftools demo --output-dir /tmp/bfftools-wheel-demo --no-browser
+          bfftools demo --output-dir /tmp/bfftools-wheel-demo
+          test -s /tmp/bfftools-wheel-demo/browser/index.html
+          test -s /tmp/bfftools-wheel-demo/browser/variants.sqlite
           bfftools validate --check-schema
           bff-tools validate --input /tmp/bfftools-wheel-demo/vcf/genomicVariationsVcf.json.gz --gv-vcf --check-schema --no-color --no-emoji
           python - <<'PY'

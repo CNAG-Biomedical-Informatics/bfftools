@@ -1,12 +1,16 @@
 # Changelog
 
-## 2.3.0 - 2026-XX-XX
+## 2.3.0 - 2026-12-28
 
-- Renamed Beacon v2 CBI Tools to BFFtools (`bfftools`); kept `bff-tools` as a CLI alias
-- Updated validation, the Excel template and CINECA examples to Beacon 2.3.0; kept `--schema-version 2.0.0`
-- Allowed partial workbooks and added column names to JSON cell errors
-- Defaulted VCF and TSV conversion to VRS Alleles (`--variation-format legacy` for older deployments)
-- Fixed `chr`-prefixed contigs and rejected unsplit multiallelic VCF input
+- Updated validation, Excel template and CINECA examples to Beacon 2.3.0; kept `--schema-version 2.0.0`
+- Made VRS Alleles the default for VCF and TSV (`--variation-format legacy` for older deployments)
+- Renamed Beacon v2 CBI Tools to BFFtools (`bfftools`, alias `bff-tools`)
+- Supported partial workbooks and named columns in JSON cell errors
+- Added an offline SQLite browser for all variants (`bfftools browser`)
+- Deduplicated ClinVar IDs and preserved classifications and review status in VRS output
+- Switched `genomicHGVSId` from `dbNSFP_clinvar_hgvs` to assembly-specific `CLINVAR_CLNHGVS`
+- Normalized chromosome names in BFF IDs and required one ALT per record with `--no-annotate`
+- Renamed the r3 bundle to `bfftools-data` and switched from MD5 to SHA-256
 
 ## 2.0.13 - 2026-07-20
 

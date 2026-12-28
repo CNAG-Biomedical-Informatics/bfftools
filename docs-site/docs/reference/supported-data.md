@@ -49,4 +49,4 @@ Generated BFF intervals use 0-start, half-open coordinates. VCF `POS` is 1-based
 
 ## Standalone Report
 
-`--browser` generates a single HTML file from genomic variation output. The table supports local search, sorting, column visibility, gene-panel filters, and pagination. No database or web service is required.
+`--browser` indexes all converted variants for the [offline browser](../workflows/variant-browser). For existing BFFtools JSON or JSONL, run `bfftools browser -i FILE` instead. Search and filter the local SQLite database without a web server.

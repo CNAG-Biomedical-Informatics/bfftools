@@ -94,6 +94,9 @@ class VcfParityTests(unittest.TestCase):
 
     def test_stream_reader_reports_shape_syntax_truncation_and_io_errors(self) -> None:
         cases = {
+            "trailing.json": '[{"id":1}]\n{}\n',
+            "missing-comma.json": '[\n{"id":1}\n{"id":2}\n]\n',
+            "trailing-comma.json": '[\n{"id":1},\n]\n',
             "not-array.json": '{}\n',
             "bad-open.json": '{"id":1}\n',
             "bad-record.json": '[\n{"id":}\n]\n',

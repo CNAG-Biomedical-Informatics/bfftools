@@ -16,7 +16,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 PACKAGE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH_ENV = "BFF_TOOLS_CONFIG"
 DATA_ROOT_ENV = "BFF_TOOLS_DATA"
-DEFAULT_DATA_ROOT = Path("/beacon2-cbi-tools-data")
+DEFAULT_DATA_ROOT = Path("/bfftools-data")
 PACKAGED_CONFIG_PATH = PACKAGE_DIR / "resources" / "config.yaml"
 
 
@@ -206,10 +206,10 @@ def read_param_file(arg: dict[str, Any]) -> dict[str, Any]:
         "organism": "Homo sapiens",
         "projectdir": "beacon",
         "progress_every": 10_000,
-        "bff2html": False,
+        "browser": False,
         "pipeline": {
             "vcf2bff": 0,
-            "bff2html": 0,
+            "browser": 0,
             "tsv2vcf": 0,
         },
         "sampleid": "23andme_1",
@@ -217,12 +217,24 @@ def read_param_file(arg: dict[str, Any]) -> dict[str, Any]:
     }
 
     if arg.get("paramfile"):
-        loaded = load_yaml_file(Path(arg["paramfile"]).resolve(), allowed_keys=param.keys())
+        loaded = load_yaml_file(
+            Path(arg["paramfile"]).resolve(), allowed_keys=param.keys() | {"bff2html"}
+        )
+        # Normalize the pre-2.3 spelling at the boundary, not in every stage.
+        if "bff2html" in loaded:
+            legacy = loaded.pop("bff2html")
+            if legacy not in (True, False):
+                raise ConfigError("'bff2html' must be true or false")
+            if "browser" in loaded and loaded["browser"] != legacy:
+                raise ConfigError("Conflicting 'browser' and 'bff2html' values; use 'browser' only")
+            loaded.setdefault("browser", bool(legacy))
+        if "browser" in loaded and not isinstance(loaded["browser"], bool):
+            raise ConfigError("'browser' must be true or false")
         param.update(loaded)
 
     cli_overrides = {
         "annotate": arg.get("annotate"),
-        "bff2html": arg.get("browser"),
+        "browser": arg.get("browser"),
         "datasetid": arg.get("datasetid"),
         "genome": arg.get("genome"),
         "sampleid": arg.get("sampleid"),
@@ -290,12 +302,12 @@ def read_param_file(arg: dict[str, Any]) -> dict[str, Any]:
     modes = {
         "vcf": {
             "vcf2bff": 1,
-            "bff2html": int(bool(param.get("bff2html"))),
+            "browser": int(bool(param.get("browser"))),
             "tsv2vcf": 0,
         },
         "tsv": {
             "vcf2bff": 1,
-            "bff2html": int(bool(param.get("bff2html"))),
+            "browser": int(bool(param.get("browser"))),
             "tsv2vcf": 1,
         },
     }

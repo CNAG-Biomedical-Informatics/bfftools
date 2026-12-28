@@ -24,18 +24,22 @@ python3 tools/extract_annotated_vcf_fixture.py \
 
 ## Regenerate the Perl Baseline
 
-The retired converter is not part of the current package. Check out the
-pre-migration implementation in a temporary worktree, as described in
-[`tools/README.md`](../../../tools/README.md), then run:
+Use the [corrected Perl converter](../../../tools/README.md) outside the
+package. The original implementation predates the genomic HGVS correction.
+Write to a fresh directory to compare before replacing the reference:
 
 ```bash
-perl /tmp/beacon2-cbi-tools-perl-oracle/pipeline/internal/complete/vcf2bff.pl \
+mkdir -p build/cineca-reference
+perl "$PERL_CONVERTER" \
   --input testdata/vcf/cineca_annotated/fully_annotated.vcf.gz \
   --genome hg19 \
   --dataset-id CINECA_synthetic_cohort_EUROPE_UK1 \
   --project-dir cineca_annotated_fixture \
-  --out-dir testdata/vcf/cineca_annotated \
-  --threads 1
+  --out-dir build/cineca-reference
+
+bfftools compare \
+  --expected testdata/vcf/cineca_annotated/genomicVariationsVcf.json.gz \
+  --actual build/cineca-reference/genomicVariationsVcf.json.gz
 ```
 
 ## Current Parity Gate
@@ -48,7 +52,6 @@ pytest -q tests/test_vcf_conversion.py \
   -k cineca_annotated_converter_matches_perl_generated_bff
 ```
 
-Release acceptance additionally compares the complete 1,110,240-record chr22
-source against the preserved Perl output. Both gates use strict semantic and
-type-sensitive comparison; only run-specific converter provenance and the two
-arrays whose order depended on Perl hash seeding are normalized.
+For full chr22 parity, run both corrected converters on the same annotated
+VCF. Only run-specific converter provenance and the two arrays whose order
+depended on Perl hash seeding are normalized.

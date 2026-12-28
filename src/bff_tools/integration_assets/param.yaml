@@ -1,4 +1,4 @@
 ---
 genome: b37
 annotate: true
-bff2html: true
+browser: true

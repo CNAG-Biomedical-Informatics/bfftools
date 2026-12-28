@@ -8,6 +8,7 @@ import threading
 import time
 from pathlib import Path
 
+from .browser import BrowserError, PANEL_DIR, generate_browser_report
 from .config import ConfigError, read_config_file, read_param_file
 from .demo import DemoError, run_demo
 from .doctor import run_doctor
@@ -217,6 +218,21 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--expected", required=True, help="reference BFF file")
     compare.add_argument("--actual", required=True, help="generated BFF file")
 
+    browser = subparsers.add_parser(
+        "browser", help="build an offline browser from existing BFF genomic variations"
+    )
+    browser.add_argument(
+        "-i", "--input", type=Path, required=True, help="BFFtools JSON or JSONL file, optionally gzipped"
+    )
+    browser.add_argument(
+        "-o", "--output-dir", type=Path, default=Path("browser"),
+        help="new report directory (default: browser)",
+    )
+    browser.add_argument(
+        "--panel-dir", type=Path, default=PANEL_DIR, help="directory of .lst files instead of packaged panels"
+    )
+    browser.add_argument("--verbose", action="store_true", help="report indexing progress")
+
     demo = subparsers.add_parser(
         "demo",
         help="convert and review the packaged annotated VCF example",
@@ -265,7 +281,7 @@ def _add_common_options(parser: argparse.ArgumentParser, *, require_input: bool)
         "--browser",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="generate a standalone HTML variant report",
+        help="build an offline variant browser (HTML and SQLite)",
     )
     parser.add_argument(
         "--jsonl",
@@ -500,6 +516,19 @@ def main(argv: list[str] | None = None) -> int:
         except (ParityError, OSError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
+    if arg["mode"] == "browser":
+        try:
+            dest = arg["output_dir"].expanduser()
+            summary = generate_browser_report(
+                arg["input"].expanduser(), dest, panel_dir=arg["panel_dir"].expanduser(),
+                verbose=arg["verbose"],
+            )
+            print(f"Indexed {summary['total']:,} variants and {summary['samples']:,} biosample IDs.")
+            print(f"Open {dest / 'index.html'} and select variants.sqlite.")
+            return 0
+        except BrowserError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
     if arg["mode"] == "demo":
         try:
             return handle_demo(arg)
@@ -516,7 +545,7 @@ def main(argv: list[str] | None = None) -> int:
             mode=str(arg["mode"]),
             annotate=bool(param.get("annotate")),
             genome=str(param["genome"]),
-            browser=bool(param.get("bff2html")),
+            browser=bool(param.get("browser")),
         )
         config["version"] = VERSION
 
@@ -537,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
 
         runner = PipelineRunner(arg=arg, config=config, param=param)
         runner.prepare()
-        for pipeline_name in ("tsv2vcf", "vcf2bff", "bff2html"):
+        for pipeline_name in ("tsv2vcf", "vcf2bff", "browser"):
             if param["pipeline"].get(pipeline_name):
                 print_pipeline_status(
                     pipeline_name,
@@ -551,9 +580,6 @@ def main(argv: list[str] | None = None) -> int:
                     verbose=bool(arg.get("verbose")),
                     no_emoji=bool(arg.get("noemoji")),
                 )
-                for notice in runner.notices:
-                    print(f"Warning: {notice}", file=sys.stderr)
-                runner.notices.clear()
     except (ConfigError, ExecutionError, FileExistsError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

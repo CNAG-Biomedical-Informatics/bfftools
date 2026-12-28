@@ -3,9 +3,7 @@ title: FAQ
 description: Practical answers for installing bfftools, correcting Beacon metadata, annotating VCFs, and reviewing BFF output.
 ---
 
-<div className="faqLead">
-  Start with the question closest to the failed stage. Pipeline failures name a log file; preserve that log and the generated stage script before changing the input or configuration.
-</div>
+When a pipeline fails, keep the log file named in the error message and the generated stage script before changing your input or configuration.
 
 ## Command Guide
 
@@ -17,12 +15,11 @@ description: Practical answers for installing bfftools, correcting Beacon metada
 | VCF with compatible SnpEff ANN data | `bfftools vcf -i input.vcf.gz --no-annotate` | BFF genomic variations |
 | SNP-array TSV/TXT | `bfftools tsv -i input.txt.gz` | BFF genomic variations |
 | Generated genomic BFF | `bfftools validate -i genomicVariationsVcf.json.gz --gv-vcf` | Validation report only |
+| Generated genomic BFF | `bfftools browser -i genomicVariationsVcf.json.gz` | Offline variant browser |
 | External annotation bundle | `bfftools install-resources` | Verified local resources |
 | Installation or resource diagnosis | `bfftools doctor --genome NAME` | Capability report and actionable fixes |
 
 ## Installation and Annotation
-
-<div className="faqList">
 
 <details>
 <summary>How do I check an installation before running data?</summary>
@@ -47,12 +44,10 @@ Metadata workbook conversion and JSON validation do not need the bundle. Install
 
 A current `bfftools` run does not allow SnpEff to download databases. A missing-genome or missing-database error means SnpEff cannot find the selected local database directory.
 
-Confirm that `BFF_TOOLS_DATA` names the extracted bundle root as seen by the process or **inside** Docker or Apptainer. The expected standard directory is:
-
-For example:
+Confirm that `BFF_TOOLS_DATA` names the extracted bundle root as seen by the process or **inside** Docker or Apptainer. The standard directory is:
 
 ```text
-/beacon2-cbi-tools-data/databases/snpeff/v5.0
+/bfftools-data/databases/snpeff/v5.0
 ```
 
 `bfftools` passes this directory to SnpEff through `-dataDir` and uses `-nodownload`; do not edit the packaged application or `snpEff.config`.
@@ -82,11 +77,7 @@ MongoDB is an optional downstream destination. Install its clients separately an
 
 </details>
 
-</div>
-
 ## VCF, Coordinates, and Assemblies
-
-<div className="faqList">
 
 <details>
 <summary>What should I check first when VCF conversion fails?</summary>
@@ -215,11 +206,7 @@ Support is limited. The production mapping is designed for SNVs and nucleotide i
 
 </details>
 
-</div>
-
 ## Metadata and Validation
-
-<div className="faqList">
 
 <details>
 <summary>Is XLSX the only metadata input?</summary>
@@ -291,11 +278,7 @@ Yes. Cell values and JSON output use UTF-8. Copying from external systems can st
 
 </details>
 
-</div>
-
 ## Output, Scale, and Inspection
-
-<div className="faqList">
 
 <details>
 <summary>Does conversion discard variants based on FILTER or QUAL?</summary>
@@ -332,26 +315,31 @@ Do not concatenate completed JSON arrays with plain `cat`. Import chromosome out
 <details>
 <summary>What performance should I expect?</summary>
 
-Conversion time scales with records, annotations, sample count, compression, and storage speed. On a 6-core ARM64 workstation, a complete CINECA chr22 run covering normalization, SnpEff, dbNSFP, ClinVar and COSMIC annotation, VCF-to-BFF conversion, and browser generation completed in 13 minutes 52 seconds. It normalized 1,103,547 source records into 1,110,240 records, produced 1,109,368 BFF records for 2,504 samples, and selected 14,305 panel-matched variants for the report.
+Conversion time scales with records, annotations, sample count, compression, and storage speed. On a 6-core ARM64 workstation, the CINECA chr22 run with LegacyVariation and the earlier panel-only report covering normalization, SnpEff, dbNSFP, ClinVar and COSMIC annotation, VCF-to-BFF conversion, and browser generation completed in 13 minutes 52 seconds. It normalized 1,103,547 source records into 1,110,240 records, produced 1,109,368 BFF records for 2,504 samples, and selected 14,305 panel-matched variants for the report.
 
-Measured separately, conversion of the already annotated VCF took 1 minute 47 seconds with about 20 MB peak RAM. That VCF uses `FORMAT=GT`; multi-field sample values such as `GT:DP:AD` require additional parsing and may take longer. Browser generation took 44 seconds with about 22 MB peak RAM. Treat these as observed reference measurements rather than runtime guarantees.
+Measured separately, conversion of the already annotated VCF took 1 minute 47 seconds with about 20 MB peak RAM. That VCF uses `FORMAT=GT`; multi-field sample values such as `GT:DP:AD` require additional parsing and may take longer. Browser generation took 44 seconds with about 22 MB peak RAM. Those timings do not include VRS normalization or the current full-collection SQLite browser.
 
 </details>
 
 <details>
-<summary>Where is the standalone HTML report?</summary>
+<summary>Where is the browser, and why does it ask for a database?</summary>
 
-Pass `--browser` or set `bff2html: true`. The generated HTML is under `<project>/browser/` and opens directly without a local server. The **BFFtools Browser** provides search, sorting, column controls, gene panels, database links, and pagination. The `biosamples` column is hidden by default.
+Pass `--browser` or set `browser: true` in YAML. Older files using `bff2html` still work. Open `<project>/browser/index.html` and choose the adjacent `variants.sqlite` with **Open database**. The summary is part of the HTML. The table reads records directly from the file you select. No server is involved.
 
-Input is streamed, so chromosome size does not determine generator memory. Browser memory still scales with the panel-matched variants embedded in the standalone report. A runtime warning is emitted at 50,000 retained rows or 100 MiB of embedded row data; use narrower panels or disable `bff2html` for very large reports.
+Already have the BFF? Run `bfftools browser -i genomicVariationsVcf.json.gz -o browser` without repeating annotation. The [browser guide](../workflows/variant-browser) explains the filters and inspector.
 
 </details>
 
-</div>
+<details>
+<summary>How much data does the browser retain?</summary>
+
+The SQLite file includes every record and its sample calls. Leave space for the database and temporary indexing files. Generation streams BFF records and stages sample indexes on disk. Selecting a sample loads its index, not the entire cohort.
+
+The **Panel report** view selects HIGH and MODERATE matches in the indexed panels. Selecting a single panel includes all impacts by default. Biosample IDs in **Sample calls** come from `caseLevelData`, not the `biosamples` collection. Filtering the table does not remove other calls from a downloaded BFF record.
+
+</details>
 
 ## Downstream Use and Project History
-
-<div className="faqList">
 
 <details>
 <summary>How do I load BFF files into MongoDB now?</summary>
@@ -377,7 +365,7 @@ Confirm each implementation's current storage and ingestion requirements before 
 <details>
 <summary>Where did bff-browser, bff-portal, and bff-queue go?</summary>
 
-The useful static-browser workflow is integrated into `bfftools vcf --browser` and produces a standalone report. The older Flask `bff-browser`, MongoDB-backed `bff-portal`, and workstation `bff-queue` were retired so the project can focus on data beaconization. Use an HPC scheduler or an external workflow manager for job orchestration.
+Use `bfftools vcf --browser` during conversion or `bfftools browser` with an existing BFF file. The older Flask `bff-browser`, MongoDB-backed `bff-portal`, and workstation `bff-queue` were retired so the project can focus on data beaconization. Use an HPC scheduler or an external workflow manager for job orchestration.
 
 </details>
 
@@ -391,7 +379,7 @@ Generally, yes. Releases contain converter fixes, schema alignment, dependency u
 <details>
 <summary>Where can I get the full CINECA synthetic cohort?</summary>
 
-The populated metadata workbook is included in the repository. The full synthetic WGS data is available through EGA dataset [EGAD00001006673](https://ega-archive.org/datasets/EGAD00001006673). The GRCh37/hs37d5 chromosome 22 release fixture, its tabix index, and the versioned BFF reference output are available from the public [CINECA fixture folder](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM). These developer assets are intentionally not committed to Git or included in the PyPI distribution.
+The populated metadata workbook is included in the repository. The full synthetic WGS data is available through EGA dataset [EGAD00001006673](https://ega-archive.org/datasets/EGAD00001006673). The GRCh37/hs37d5 chromosome 22 VCF, its tabix index, the BFFtools 2.3.0 VRS output and `SHA256SUMS` are available from the public [CINECA fixture folder](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM). These developer assets are intentionally not committed to Git or included in the PyPI distribution.
 
 </details>
 
@@ -415,5 +403,3 @@ Keep source checksums, parameter and configuration YAML, `log.json`, stage scrip
 Yes. The code is distributed under GPL-3.0. Cite the Beacon v2 Reference Implementation paper shown on the [Citation](../about/citation) page, and review the [research-use disclaimer](../about/disclaimer).
 
 </details>
-
-</div>

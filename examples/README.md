@@ -91,7 +91,7 @@ dbNSFP and ClinVar fields remain strongly recommended for complete BFF output.
 
 The compact GRCh37 integration fixture and versioned reference output are under [`src/bff_tools/integration_assets`](https://github.com/CNAG-Biomedical-Informatics/bfftools/tree/main/src/bff_tools/integration_assets). Use `hs37` for hs37d5-style contigs such as `22`; use `hg19` only with matching hg19 coordinates, contigs, FASTA, and annotation resources.
 
-The full CINECA chromosome 22 release fixture is also GRCh37/hs37d5. Its raw VCF, tabix index, and versioned BFF reference output are available from the public [`CINECA_synthetic_cohort_EUROPE_UK1/vcf`](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM) folder.
+The full CINECA chromosome 22 release fixture is also GRCh37/hs37d5. Its raw VCF, tabix index, BFFtools 2.3.0 VRS output and `SHA256SUMS` are available from the public [`CINECA_synthetic_cohort_EUROPE_UK1/vcf`](https://drive.google.com/drive/folders/1_B30lOZKndJQZPW4Wza3ho-xGsekH4fM) folder.
 
 ## Metadata
 

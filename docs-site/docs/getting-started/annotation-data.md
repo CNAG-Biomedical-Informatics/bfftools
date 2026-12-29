@@ -126,7 +126,7 @@ docker run --rm \
 
 ## Run Directly or on HPC
 
-Install Java and the configured bcftools binary, then select the host-visible bundle root:
+Check [Java and host dependencies](installation#enable-raw-vcf-and-snp-array-annotation), then select the host-visible bundle root:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data

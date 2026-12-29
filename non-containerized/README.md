@@ -61,26 +61,20 @@ No annotation bundle is needed for this step.
 
 ## 4. Install the Annotation Runtime
 
-For raw VCF and TSV input, install or load:
-
-- Java compatible with the selected SnpEff/SnpSift release;
-- bcftools;
-- SnpEff and SnpSift jars;
-- a matching FASTA plus dbNSFP, ClinVar, and COSMIC data.
-
-On Debian or Ubuntu, the system executables can be installed with:
+For raw VCF and TSV input, the standard configuration uses bcftools, SnpEff, SnpSift and reference data from the bundle. It expects Java at `/usr/bin/java`. On Debian or Ubuntu, install the runtime and extraction tools if missing:
 
 ```bash
 sudo apt-get update
-sudo apt-get install --no-install-recommends \
-  bcftools default-jre-headless libsnpsift-java snpeff
+sudo apt-get install --no-install-recommends default-jre-headless tar gzip
+/usr/bin/java -version
 ```
 
-HPC users should prefer site modules when available. Prepare the shared bundle using the [annotation-data guide](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/), then select its extracted root once:
+If Java comes from an HPC module or a different path, [configure its absolute path](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/installation/#java-works-in-my-shell-but-doctor-cannot-find-it). Select the [annotation bundle](https://cnag-biomedical-informatics.github.io/bfftools/docs/getting-started/annotation-data/) and check the assembly you plan to use:
 
 ```bash
 export BFF_TOOLS_DATA=/absolute/path/to/bfftools-data
-bfftools install-resources
+bfftools install-resources  # Skip for an existing installation
+bfftools doctor --genome hg38
 ```
 
 The installed package contains the standard resource layout. Use `--config` or `BFF_TOOLS_CONFIG` only when the bundle layout or site-managed executable paths differ from that default.
